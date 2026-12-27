@@ -359,7 +359,7 @@ function moveHorse(e, wantYaw, wantV, dt, opt = {}) {
           e.ldp = 0;
         }
         puff(e.x, floor, e.z, Math.round(5 + f * 9), 0.5);
-        snd('land');
+        snd('land', HOOFVOL);
       }
       e.vy = 0;
     }
@@ -2647,7 +2647,7 @@ function hoofs(e, other) {
       if (a < 0.012) return;
     }
     if (k < 0.97) snd('hoof', a * (1 - 0.8 * k), o);
-    if (k > 0.03) snd('splash', a * k);
+    if (k > 0.03) snd('splash', a * k * HOOFVOL);
   }
   if (e.d.leg === 'ember' && e.v > 4) part(e.x, e.y + 0.1, e.z, R1(), 1, R1(), 0.12, [1, 0.5, 0.15], 0.8, 1);
 }

@@ -1,6 +1,6 @@
 /* Keeps a copy of the game on the device, so it opens without a connection.
    Online, every file is fetched fresh, so whatever you change on GitHub shows up the next time the game is opened. */
-const CACHE = 'windmane-98763a6f67';
+const CACHE = 'windmane-e33246b710';
 const FILES = [
   './',
   'css/base.css',

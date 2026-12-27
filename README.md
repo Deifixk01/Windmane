@@ -42,6 +42,7 @@ The scripts share one global scope and load in the order listed in `index.html`,
 - Horse breeds, coats and prices: `js/game/data.js`
 - Which animals live where: `HOMES` in `js/animals/wild.js`
 - What grows in each region: `scatter()` in `js/world/world.js`
+- How loud the horses' steps are: `HOOFVOL` at the top of `js/sound/foley.js` (1 is full, 0.5 is half)
 - How each surface sounds under a hoof: `GROUNDS` in `js/sound/foley.js`
 
 ## Controls

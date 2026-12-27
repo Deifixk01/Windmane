@@ -1,6 +1,9 @@
 'use strict';
 /* foley.js — hoofbeats, a herd going by, and a brush on a coat. All of it is struck and scraped noise, worked out once when the sound starts, so nothing rings like a note. */
 
+/* How loud horses' steps are: every horse and every ground, with their splashes, landings and the far-off herd. 1 is full, .5 is half, 0 is silent */
+const HOOFVOL = 0.5;
+
 /* What a hoof meets. knock: Hz, how long it rings, level; thump: Hz, delay, fade, level; body: Hz, fade, level; grit: Hz, fade, level; heel after toe: delay, level */
 const GROUNDS = {
   road: [1030, 0.0072, 1.0, 120, 0.013, 0.017, 0.92, 270, 0.0125, 1.85, 3300, 0.0135, 0.6, 0.027, 0.26],
@@ -248,7 +251,7 @@ function hoofSound(v, x, o = {}) {
     g = c.createGain();
   s.buffer = b;
   s.playbackRate.value = (0.94 + Math.random() * 0.12) * (o.low || 1);
-  g.gain.value = v * (0.33 + Math.random() * 0.06) * (1 - 0.3 * Math.max(0, -x));
+  g.gain.value = v * HOOFVOL * (0.33 + Math.random() * 0.06) * (1 - 0.3 * Math.max(0, -x));
   let q = s;
   if (o.far > 0.02) {
     const f = c.createBiquadFilter();
@@ -329,7 +332,7 @@ function herdStep(dt) {
   const v = damp(H.v, on ? Math.min(0.24, rest * 0.42) * (R && R.v > 5 ? 0.6 : 1) : 0, v0(H, rest), dt);
   H.v = v < 0.0006 && !rest ? 0 : v;
   if (ready()) {
-    H.g.gain.value = H.v;
+    H.g.gain.value = H.v * HOOFVOL;
     if (w) H.s.playbackRate.value = clamp(0.8 + (sp / w) * 0.02, 0.85, 1.15);
   }
 }

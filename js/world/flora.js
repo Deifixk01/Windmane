@@ -312,48 +312,104 @@ function spine(g, a, b, s, w, n, c0, c1, m = 0, mid) {
   if (q) g.i.push(I, I + 1, I + 3, I, I + 3, I + 2, I + 3, I + 1, I, I + 2, I + 3, I);
   g.i.push(e, e + 1, t, t, e + 1, e);
 }
+/* Where an axe goes through a trunk, in the tree's own measure. While a tree that can be felled is being made, every stem that rises out of the ground is parted here:
+   its foot is marked, so that it can be left out when the rest comes down, and is kept as a stump. The face of the cut is kept too, for the end of the trunk */
+const CUT = 0.62;
+let felling = null;
 /* A bent, tapering limb through the points given. flute puts ridges on it, strongest at the root. */
 function limb(g, P, Rr, col, m = 5, seg = 7, o = {}) {
-  const n = P.length,
-    b = g.v.length / 10;
+  const e1 = P.length - 1,
+    K = P.map((p, k) => ({ p, r: Rr[k], f: (o.flute || 0) * (1 - k / e1) ** 2, c: o.top ? mix3(col, o.top, k / e1) : col }));
+  let at = 0;
+  if (felling && P[0][1] < 0) {
+    const k = K.findIndex((q, i) => i && K[i - 1].p[1] < CUT && q.p[1] > CUT + 0.01);
+    if (k > 0) {
+      const a = K[k - 1],
+        b = K[k],
+        t = (CUT - a.p[1]) / (b.p[1] - a.p[1]);
+      K.splice((at = k), 0, { p: mix3(a.p, b.p, t), r: lerp(a.r, b.r, t), f: lerp(a.f, b.f, t) * 0.4, c: mix3(a.c, b.c, t) });
+    }
+  }
+  const n = K.length,
+    G = [];
   let u = null;
   for (let k = 0; k < n; k++) {
-    const d = V3.norm(V3.sub(P[Math.min(k + 1, n - 1)], P[Math.max(k - 1, 0)]));
+    const d = V3.norm(V3.sub(K[Math.min(k + 1, n - 1)].p, K[Math.max(k - 1, 0)].p));
     u = u ? V3.norm(V3.sub(u, V3.mul(d, V3.dot(u, d)))) : V3.norm(V3.cross(Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], d));
     const w = V3.cross(d, u),
-      f = (o.flute || 0) * (1 - k / (n - 1)) ** 2,
-      c1 = o.top ? mix3(col, o.top, k / (n - 1)) : col;
+      q = K[k],
+      ring = [];
     for (let i = 0; i <= seg; i++) {
       const t = (i / seg) * TAU,
         c = Math.cos(t),
         s = Math.sin(t),
-        q = 1 + f * Math.cos(t * (o.ribs || 5)),
+        z = 1 + q.f * Math.cos(t * (o.ribs || 5)),
         e = [0, 1, 2].map((a) => u[a] * c + w[a] * s);
-      g.vert(
-        P[k].map((v, a) => v + e[a] * Rr[k] * q),
-        e,
-        c1,
-        m,
-      );
+      ring.push([q.p.map((v, a) => v + e[a] * q.r * z), e]);
     }
+    G.push(ring);
   }
-  for (let k = 0; k < n - 1; k++)
-    for (let i = 0; i < seg; i++) {
-      const a = b + k * (seg + 1) + i,
-        c = a + seg + 1;
-      g.i.push(a, a + 1, c + 1, a, c + 1, c);
-    }
+  const lay = (h, a, b, m) => {
+    const s = h.v.length / 10;
+    for (let k = a; k <= b; k++) for (const [p, e] of G[k]) h.vert(p, e, K[k].c, m);
+    for (let k = 0; k < b - a; k++)
+      for (let i = 0; i < seg; i++) {
+        const x = s + k * (seg + 1) + i,
+          y = x + seg + 1;
+        h.i.push(x, x + 1, y + 1, x, y + 1, y);
+      }
+  };
+  if (at) {
+    lay(g, 0, at, m + 0.1);
+    lay(g, at, n - 1, m);
+    lay(felling.S, 0, at, m);
+    const d = V3.norm(V3.sub(K[at + 1].p, K[at - 1].p));
+    cutFace(felling.S, G[at], K[at].p, d);
+    cutFace(felling.E, G[at], K[at].p, V3.mul(d, -1));
+    felling.stems.push({ r: K[at].r, rim: Math.max(...G[at].map(([p]) => Math.hypot(p[0], p[2]))), col, K });
+  } else lay(g, 0, n - 1, m);
+  if (felling) felling.limbs.push(K);
   if (o.cap) {
-    const e = P[n - 1],
-      c = g.vert(e, V3.norm(V3.sub(e, P[n - 2])), o.cap, 0),
-      q = b + (n - 1) * (seg + 1);
-    for (let i = 0; i <= seg; i++) {
-      const v = g.v,
-        s = (q + i) * 10;
-      g.vert([v[s], v[s + 1], v[s + 2]], V3.norm(V3.sub(e, P[n - 2])), o.cap, 0);
-    }
+    const e = K[n - 1].p,
+      N = V3.norm(V3.sub(e, K[n - 2].p)),
+      c = g.vert(e, N, o.cap, 0);
+    for (const [p] of G[n - 1]) g.vert(p, N, o.cap, 0);
     for (let i = 0; i < seg; i++) g.i.push(c, c + 1 + i, c + 2 + i);
   }
+}
+/* Fresh wood where the axe went through: a rim of bark, then pale wood and its rings. N: the way it looks */
+const FACE = [
+  [1, [0.44, 0.31, 0.21]],
+  [0.91, [0.44, 0.31, 0.21]],
+  [0.9, [0.95, 0.81, 0.58]],
+  [0.66, [0.92, 0.77, 0.53]],
+  [0.65, [0.77, 0.58, 0.37]],
+  [0.6, [0.77, 0.58, 0.37]],
+  [0.59, [0.93, 0.78, 0.54]],
+  [0.35, [0.92, 0.76, 0.52]],
+  [0.34, [0.78, 0.59, 0.38]],
+  [0.28, [0.78, 0.59, 0.38]],
+  [0.27, [0.9, 0.73, 0.48]],
+  [0, [0.8, 0.6, 0.38]],
+];
+function cutFace(h, ring, c, N) {
+  const s = h.v.length / 10,
+    n = ring.length,
+    up = N[1] > 0;
+  for (const [k, col] of FACE)
+    for (const [p] of ring)
+      h.vert(
+        p.map((v, a) => c[a] + (v - c[a]) * k),
+        N,
+        col,
+        0,
+      );
+  for (let k = 0; k < FACE.length - 1; k++)
+    for (let i = 0; i < n - 1; i++) {
+      const a = s + k * n + i,
+        b = a + n;
+      up ? h.i.push(a, a + 1, b + 1, a, b + 1, b) : h.i.push(a, b + 1, a + 1, a, b, b + 1);
+    }
 }
 /* Foliage: every tuft is [x, y, z, wide, tall, cards]. Cards that would sit inside another tuft are left out. */
 function foliage(g, L, T, o) {
@@ -472,23 +528,51 @@ const BK = {
 /* foliage on the horizon: it stays as a haze of twigs in winter instead of vanishing */
 const FARLEAF = MAT.LEAF + 0.25;
 function buildTrees() {
-  const tree = (f) => {
+  const woody = new Set(KINDS.filter(([, p]) => p.wood).map(([, p]) => p.m[0]));
+  const tree = (f, name) => {
       const g = new Geo(),
         L = new Geo();
+      if (woody.has(name)) felling = { S: new Geo(), E: new Geo(), stems: [], limbs: [] };
       f(g, L);
       const m = g.build();
       if (L.i.length) m.card = L.build();
+      if (felling) {
+        felled(m, felling, g, L);
+        felling = null;
+      }
       return m;
     },
     B = 5,
     W = 6;
+  /* what timber.js needs to know. r: the thickest stem at the cut, rim: how wide the whole foot is, len: how far up it is still a trunk, tall and wide: with the crown, taper: how thick at each height */
+  const felled = (m, F, g, L) => {
+    m.stump = F.S.build();
+    m.butt = F.E.build();
+    const q = F.stems.reduce((a, b) => (b.r > a.r ? b : a)),
+      taper = q.K.filter((k) => k.p[1] >= CUT).map((k) => [k.p[1], k.r]);
+    let len = 1.5,
+      tall = 0,
+      wide = 0;
+    for (const K of F.limbs)
+      for (let i = 1; i < K.length; i++) {
+        const a = K[i - 1],
+          b = K[i];
+        if (a.r >= 0.1) len = Math.max(len, b.r >= 0.1 ? b.p[1] : lerp(a.p[1], b.p[1], (a.r - 0.1) / (a.r - b.r)));
+      }
+    for (const v of [g.v, L.v])
+      for (let i = 0; i < v.length; i += 10) {
+        tall = Math.max(tall, v[i + 1]);
+        wide = Math.max(wide, Math.hypot(v[i], v[i + 2]));
+      }
+    m.tim = { r: q.r, rim: Math.max(...F.stems.map((s) => s.rim)), col: q.col, len, tall, wide, taper };
+  };
   const cut = (T, k) => T.map((t) => [t[0], t[1], t[2], t[3], t[4], Math.max(2, Math.round(t[5] * k))]);
   /* crown: tufts, trunk builder, leaf, size. Makes the tree up close, farther off (F) and on the horizon (D) together, so they match */
   const pair = (name, T, trunk, far, o) => {
     MESH[name] = tree((g, L) => {
       trunk(g);
       foliage(g, L, T, o);
-    });
+    }, name);
     MESH[name + 'F'] = tree((g, L) => {
       far(g);
       foliage(g, L, cut(T, o.far || 0.3), { ...o, size: o.size * (o.farSize || 1.55), heart: 0.88, det: 0 });
@@ -789,7 +873,7 @@ function buildTrees() {
           [-Math.sin(a) * 0.3, 0.9, Math.cos(a) * 0.3],
         );
       }
-    });
+    }, name);
     MESH[name + 'F'] = tree((g, L) => {
       limb(
         g,
@@ -955,7 +1039,7 @@ function buildTrees() {
         ];
       L.frond(P, [1.15, 1.25, 1.2, 1.05], [-s, 0, c], TL.STRAND, [0.55, 0.8, 0.72, 0.92], [c * 0.9, 0.42, s * 0.9]);
     }
-  });
+  }, 'willow');
   MESH.willowF = tree((g, L) => {
     stick(3.6, 0.46, BK.grey)(g);
     foliage(g, L, [[0, 4.9, 0, 2.3, 1.0, 9]], { tile: TL.SMALL, size: 1.2, seed: 61, heart: 0.9 });
@@ -1322,7 +1406,39 @@ function buildTrees() {
       }
     });
   };
-  MESH.joshua = tree((g) => joshua(g));
+  MESH.dead = tree((g) => {
+    const c = [0.62, 0.52, 0.44];
+    for (const [P, R_, n] of [
+      [
+        [
+          [0, -0.3, 0],
+          [0.08, 0.8, 0],
+          [0.15, 1.8, 0],
+          [-0.2, 3.6, 0.1],
+        ],
+        [0.25, 0.19, 0.15, 0.03],
+        7,
+      ],
+      [
+        [
+          [0.1, 1.4, 0],
+          [1.1, 2.6, 0.3],
+        ],
+        [0.09, 0.02],
+        4,
+      ],
+      [
+        [
+          [0.05, 2.2, 0],
+          [-0.9, 3.0, -0.4],
+        ],
+        [0.08, 0.02],
+        4,
+      ],
+    ])
+      limb(g, P, R_, c, 0, n);
+  }, 'dead');
+  MESH.joshua = tree((g) => joshua(g), 'joshua');
   MESH.joshuaF = tree((g) => joshua(g, 1));
 
   /* the orchard and wild apple tree */
@@ -1493,12 +1609,86 @@ function buildTrees() {
       g.blob([x, y, z], [q, 0.022, q], 1, [0.86, 0.62, 0.34]);
   });
 
+  /* a split log, lying along x, in the colour of its bark; and the bite of the axe, a little wider with every stroke, on the side that faces +z of a trunk one metre thick each way */
+  MESH.billet = tree((g) => {
+    const n = 8,
+      ring = (x) =>
+        Array.from({ length: n + 1 }, (_, i) => {
+          const a = (i / n) * TAU;
+          return [
+            [x, Math.cos(a) * 0.15, Math.sin(a) * 0.15],
+            [0, Math.cos(a), Math.sin(a)],
+          ];
+        }),
+      A = ring(-0.42),
+      Z = ring(0.42),
+      s = g.v.length / 10;
+    for (const R_ of [A, Z]) for (const [p, e] of R_) g.vert(p, e, [1, 1, 1], MAT.TINT);
+    for (let i = 0; i < n; i++) g.i.push(s + i, s + i + 1, s + n + 2 + i, s + i, s + n + 2 + i, s + n + 1 + i);
+    for (const [R_, x] of [
+      [A, -1],
+      [Z, 1],
+    ]) {
+      const b = g.v.length / 10;
+      for (const [k, col] of [
+        [1, FACE[2][1]],
+        [0.62, FACE[3][1]],
+        [0.6, FACE[4][1]],
+        [0.5, FACE[5][1]],
+        [0.48, FACE[6][1]],
+        [0, FACE[11][1]],
+      ])
+        for (const [p] of R_) g.vert([p[0], p[1] * k, p[2] * k], [x, 0, 0], col, 0);
+      for (let k = 0; k < 5; k++)
+        for (let i = 0; i < n; i++) {
+          const a = b + k * (n + 1) + i,
+            c = a + n + 1;
+          x > 0 ? g.i.push(a, a + 1, c + 1, a, c + 1, c) : g.i.push(a, c + 1, a + 1, a, c, c + 1);
+        }
+    }
+  });
+  MESH.bite = [0.42, 0.66, 0.88, 1.08, 1.25].map((A) =>
+    tree((g) => {
+      const n = 9,
+        H = 0.1 + A * 0.22,
+        L = [
+          [1, 0.62, [0.6, 0.43, 0.27]],
+          [0.1, 1, [0.52, 0.36, 0.22]],
+          [0.06, 1, [0.3, 0.19, 0.12]],
+          [-0.06, 1, [0.3, 0.19, 0.12]],
+          [-0.1, 1, [0.93, 0.78, 0.54]],
+          [-1, 0.62, [0.98, 0.86, 0.64]],
+        ],
+        s = g.v.length / 10;
+      for (const [h, , col] of L)
+        for (let i = 0; i <= n; i++) {
+          const t = (i / n) * 2 - 1,
+            a = t * A,
+            y = h * H * Math.sqrt(1 - t * t * 0.98);
+          g.vert(
+            [Math.sin(a) * 1.03, y, Math.cos(a) * 1.03],
+            V3.norm([Math.sin(a), h > 0.5 ? -0.5 : h < -0.5 ? 0.7 : 0, Math.cos(a)]),
+            col,
+            0,
+          );
+        }
+      for (let k = 0; k < L.length - 1; k++)
+        for (let i = 0; i < n; i++) {
+          const a = s + k * (n + 1) + i,
+            b = a + n + 1;
+          g.i.push(b, b + 1, a + 1, b, a + 1, a);
+        }
+    }),
+  );
+
   /* rock and reeds, to go with them */
   const g3 = (f) => {
     const g = new Geo();
     f(g);
     return g.build();
   };
+  /* a lump of broken stone, in the colour of the rock it came from */
+  MESH.lump = g3((g) => hew(g, [0, 0, 0], [0.19, 0.15, 0.17], 5, { det: 1, faces: 8 }));
   MESH.rock = g3((g) => {
     hew(g, [0, 0.16, 0], [0.6, 0.44, 0.52], 5, { det: 1, faces: 10 });
     hew(g, [0.56, 0.06, 0.24], [0.3, 0.24, 0.27], 9, { det: 1, faces: 9 });

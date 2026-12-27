@@ -11,6 +11,9 @@ const H = new Float32Array(WN * WN),
   GROUND = new Uint8Array(WN * WN * 4),
   NORM = new Uint8Array(WN * WN * 4),
   ROADD = new Uint8Array(WN * WN).fill(255);
+/* where snow may lie: r in winter (never on the mesa), g all year round (Frostfell) */
+const SNN = 128,
+  SNOWM = new Uint8Array(SNN * SNN * 2);
 
 const REGIONS = [
   {
@@ -86,6 +89,8 @@ const STATIONS = [
   { id: 'high', name: 'Skyreach Station', p: [740, -640] },
   { id: 'lake', name: 'Silverlake Station', p: [755, 90] },
   { id: 'ember', name: 'Emberwood Station', p: [760, 790] },
+  /* the harbour town. town: it has buildings of its own; R: how far it reaches */
+  { id: 'port', name: 'Ternhaven', p: [1091, -210], town: 1, R: 62, y: 2.6 },
 ];
 const RIVERS = [
   [
@@ -175,7 +180,7 @@ function bridgeAt(x, z) {
   return b ? b.y + b.arch * (1 - (((x - b.x) * b.sx + (z - b.z) * b.sz) / (b.L / 2)) ** 2) : -99;
 }
 function groundAt(x, z, y = 99) {
-  const h = hAt(x, z),
+  const h = hAt(x, z) + (paved(x, z) === 5 ? 0.085 : 0),
     b = bridgeAt(x, z);
   return b > h && y > b - 1.6 ? b : h;
 }
@@ -186,9 +191,9 @@ function steepAt(x, z) {
   const e = 2;
   return Math.hypot(hAt(x + e, z) - hAt(x - e, z), hAt(x, z + e) - hAt(x, z - e)) / (2 * e);
 }
-const onRoad = (x, z) => ROADD[tAt(x, z)] < 9;
+const onRoad = (x, z) => ROADD[tAt(x, z)] < 9 || paved(x, z) > 0;
 /* 1 in the middle of a road, 0 well off it, and everything between on its edge */
-const roadAt = (x, z) => 1 - sstep(1.4, 3.6, between(ROADD, x, z) / 4);
+const roadAt = (x, z) => (paved(x, z) ? 1 : 1 - sstep(1.4, 3.6, between(ROADD, x, z) / 4));
 const RW = new Float32Array(8);
 function regionWeights(x, z) {
   const n = noise2(x * 0.0023 + 5, z * 0.0023),
@@ -341,14 +346,15 @@ function* buildWorld() {
     }
     if (j % 48 === 47) yield 0.06 + (0.6 * j) / WN;
   }
-  for (const s of STATIONS) {
-    let y = Math.max(4, hAt(...s.p));
-    s.y = y;
-    raster(s.p, s.p, 60, (o, x, z) => {
-      const d = Math.hypot(x - s.p[0], z - s.p[1]);
-      if (d < 58) H[o] = lerp(y, H[o], sstep(24, 58, d));
-    });
-  }
+  for (const s of STATIONS)
+    if (!s.town) {
+      let y = Math.max(4, hAt(...s.p));
+      s.y = y;
+      raster(s.p, s.p, 60, (o, x, z) => {
+        const d = Math.hypot(x - s.p[0], z - s.p[1]);
+        if (d < 58) H[o] = lerp(y, H[o], sstep(24, 58, d));
+      });
+    }
 
   /* roads: wander, smooth their heights, press them into the hills, bridge the rivers */
   const st = (id) => STATIONS.find((s) => s.id === id).p,
@@ -434,6 +440,7 @@ function* buildWorld() {
       if (H[o] > to) H[o] = lerp(H[o], to, 1 - sstep(15, 32, s));
     });
   shapeBridges();
+  const port = carvePort();
   yield 0.74;
 
   /* normals and painted ground colour */
@@ -503,9 +510,10 @@ function* buildWorld() {
             }
           }
         }
+      if (x > 1000 && x < 1170 && z > -345 && z < -145) [c, g] = paintPort(x, z, nn, c, g);
       for (const s of STATIONS) {
         const e = Math.hypot(x - s.p[0], z - s.p[1]);
-        if (e < 26) {
+        if (e < 26 && !s.town) {
           const y = 1 - sstep(8, 18, e + nn * 4);
           c = mix3(c, fr > 0.5 ? [0.68, 0.71, 0.79] : [0.78, 0.66, 0.47], y * 0.85);
           g *= 1 - y;
@@ -524,9 +532,19 @@ function* buildWorld() {
     }
     if (j % 64 === 63) yield 0.74 + (0.2 * j) / WN;
   }
+  for (let j = 0; j < SNN; j++)
+    for (let i = 0; i < SNN; i++) {
+      const w = regionWeights(((i + 0.5) * WS) / SNN - HALF, ((j + 0.5) * WS) / SNN - HALF),
+        o = (j * SNN + i) * 2;
+      SNOWM[o] = 255 * (1 - sstep(0.12, 0.55, w[2]));
+      SNOWM[o + 1] = 255 * sstep(0.3, 0.6, w[4]);
+    }
   scatter();
   yield 0.98;
+  port.old();
   placePOI();
+  port.now();
+  placeTrove();
   makeRoom();
   yield 1;
 }
@@ -689,6 +707,7 @@ function scatter() {
         const h = hAt(x, z);
         if (h < 0.25) continue;
         const hr = Math.hypot(x, z);
+        if (x > 1000 && x < 1175 && z > -345 && z < -145 && portClear(x, z)) continue;
         if (hr < 96 || ROADD[tAt(x, z)] < 22 || bridgeNear(x, z) || row.some((q) => Math.hypot(q[0] - x, q[1] - z) < 3.4)) continue;
         const R = regionAt(x, z).id,
           st = steepAt(x, z),
@@ -711,7 +730,7 @@ function scatter() {
           T(PT.BOULDER, 0.025, 0.6, 1.2, dryland ? [1, 0.7, 0.54] : cold ? [0.88, 0.94, 1] : W);
           continue;
         }
-        if (STATIONS.some((s) => Math.hypot(x - s.p[0], z - s.p[1]) < 30)) continue;
+        if (STATIONS.some((s) => !s.town && Math.hypot(x - s.p[0], z - s.p[1]) < 30)) continue;
         const f = sstep(-0.08, 0.28, fbm(x * 0.0075 + 3, z * 0.0075 - 8, 2));
         if (st > 1.05) continue;
         if (h < 5 && st < 0.7 && !cold && !dryland && Math.min(hAt(x + 11, z), hAt(x - 11, z), hAt(x, z + 11), hAt(x, z - 11)) < 0.6) {
@@ -872,6 +891,7 @@ function makeRoom() {
     });
   for (const c of CHESTS) clear(c.x, c.z, 1.4);
   for (const s of SHOES) clear(s.x, s.z, 1.1);
+  for (const b of BOTTLES) clear(b.x, b.z, 0.9);
   for (const c of COURSES) for (const g of c.gates) clear(g[0], g[1], 3.3);
   for (const k in LEGEND_SPOTS) clear(...LEGEND_SPOTS[k], 1.5);
 }

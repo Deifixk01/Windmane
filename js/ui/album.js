@@ -382,7 +382,7 @@ function snapPhoto() {
   draw();
   const first = L.find((q) => q.e.wild && q.w < 20) || L[0],
     who = first ? first.e : null,
-    cap = who ? `${who.wild ? (who.d.leg ? who.d.name : who.d.bn) : who.d.name}, ${W.region.name}` : W.region.name;
+    cap = who ? `${who.wild ? (who.d.leg ? who.d.name : who.d.bn) : who.d.name}, ${whereAmI()}` : whereAmI();
   if (m) {
     const dt = `${SEASONS[W.wx.si]}, day ${G.days + 1}`,
       y = m + h + foot * 0.52;

@@ -13,6 +13,8 @@ const freshWx = () => ({
   flash: 0,
   bow: 0,
   bowT: 0,
+  win: 0,
+  fro: 0,
   cover: 0,
   wind: [1, 1],
   gust: 1,
@@ -92,8 +94,13 @@ function wxStep(dt) {
   X.wind[0] = Math.sin(d) * X.gust;
   X.wind[1] = Math.cos(d) * X.gust;
   X.wet = clamp(X.wet + (X.rain > 0.1 ? X.rain * 0.032 : -0.0095) * dt, 0, 1);
-  const want = Math.max(S.w[3] * 0.92, X.snow > 0.3 ? 0.8 : 0);
-  X.cover = a > 9 ? want : X.cover + clamp(want - X.cover, -0.008 * dt, 0.022 * dt);
+  /* two depths of snow: the island's in winter, and Frostfell's all year, deeper after a fall. win and fro feed the picture, cover is what lies where you stand */
+  const deep = (n, v) => {
+    X[n] = a > 9 ? v : X[n] + clamp(v - X[n], -0.008 * dt, 0.022 * dt);
+  };
+  deep('win', S.i === 3 ? 0.92 : 0);
+  deep('fro', localWx(q.k, 'frost', S.i) === 'snow' ? 0.92 : 0.55);
+  X.cover = coverAt(G.p.x, G.p.z);
   if ((was === 'rain' || was === 'storm') && k !== was && k !== 'storm' && k !== 'rain' && W.hour > 6.4 && W.hour < 18) {
     X.bowT = 95;
     UI.toast('The rain is over. Look for a rainbow.');
@@ -136,11 +143,26 @@ function thunder() {
     }
   });
 }
-/* how deep the snow lies here, 0 to 1 */
+/* how deep the snow lies at a place, 0 to 1. Ground that is always white counts as deep */
+function coverAt(x, z) {
+  const X = W.wx;
+  if (X.win + X.fro < 0.01) return 0;
+  const u = clamp(((x + HALF) / WS) * SNN - 0.5, 0, SNN - 1.001),
+    v = clamp(((z + HALF) / WS) * SNN - 0.5, 0, SNN - 1.001),
+    i = u | 0,
+    j = v | 0,
+    a = u - i,
+    b = v - j,
+    at = (k) => {
+      const o = (j * SNN + i) * 2 + k,
+        d = SNN * 2;
+      return ((SNOWM[o] * (1 - a) + SNOWM[o + 2] * a) * (1 - b) + (SNOWM[o + d] * (1 - a) + SNOWM[o + d + 2] * a) * b) / 255;
+    };
+  return Math.max(X.win * at(0), X.fro * at(1));
+}
 function snowHere(x, z) {
-  const o = tAt(x, z) * 4,
-    g = GROUND[o + 2] > 188 && GROUND[o] > 170 ? 0.9 : 0;
-  return Math.max(g, W.wx.cover * sstep(330, 560, Math.hypot(x + 840, z - 740)));
+  const o = tAt(x, z) * 4;
+  return Math.max(GROUND[o + 2] > 188 && GROUND[o] > 170 ? 0.9 : 0, coverAt(x, z));
 }
 /* soft ground slows a horse, and the road never does */
 function footing(e) {
@@ -231,11 +253,31 @@ function pickMood(e, dist) {
     add = (k, w) => {
       if (w > 0) L.push([k, w]);
     };
-  if (own && !W.ride && dist < 9 && h.trust >= 18 && (G.p.v || 0) < 0.4 && W.mode === 'play' && !W.busy && W.t > (e.nzT || 0))
+  if (
+    own &&
+    !W.ride &&
+    dist < 9 &&
+    h.trust >= 18 &&
+    (G.p.v || 0) < 0.4 &&
+    W.mode === 'play' &&
+    !W.busy &&
+    W.t > (e.nzT || 0) &&
+    !fenced(e.x, e.z, G.p.x, G.p.z)
+  )
     add('nuz', P === 'cuddly' ? 9 : 3);
   add('shake', (e.wetH || 0) > 0.3 && W.wx.rain < 0.1 ? 5 : 0.35);
   add('paw', P === 'proud' ? 0.9 : 0.3);
-  if (idle && own && (h.water ?? 60) < 55 && G.trough > 6 && Math.hypot(e.x - TROUGH[0], e.z - TROUGH[1]) < 60) add('drink', 9);
+  if (idle && own && (h.water ?? 60) < 55 && G.trough > 6 && onLand(e.x, e.z)) {
+    /* a horse shut in a paddock has its bucket brought to it */ if (
+      Math.hypot(e.x - TROUGH[0], e.z - TROUGH[1]) < 60 &&
+      !fenced(e.x, e.z, TROUGH[0], TROUGH[1] + 2)
+    )
+      add('drink', 9);
+    else {
+      h.water = Math.min(100, (h.water ?? 60) + 45);
+      G.trough = Math.max(0, G.trough - 5);
+    }
+  }
   if (idle && bare && grass && dist > 4) {
     if (W.t > (e.noRoll || 0)) add('roll', P === 'playful' ? 1.8 : 0.55);
     if (W.wx.rain < 0.1) add('nap', (night ? 1.3 : 0) + (P === 'lazy' ? 1.5 : 0));
@@ -254,7 +296,7 @@ function pickMood(e, dist) {
         !q.harn &&
         Math.hypot(q.x - e.x, q.z - e.z) < 22,
     );
-    if (m) {
+    if (m && roomy(e) && !fenced(e.x, e.z, m.x, m.z)) {
       add('play', P === 'playful' ? 2.4 : 0.5);
       e._m = m;
     }
@@ -459,9 +501,8 @@ function lifeOf(e, dt, dist) {
   }
   return false;
 }
-function flushBirds(x, z) {
-  const y = groundAt(x, z),
-    a = Math.random() * TAU;
+function flushBirds(x, z, y = groundAt(x, z)) {
+  const a = Math.random() * TAU;
   for (let i = 0; i < 6; i++)
     W.birds.push({
       x: x + R1() * 3,
@@ -518,7 +559,7 @@ function perform(n) {
     addTrust(h, 0.6);
   }
   const w = W.people.find((q) => q.npc && near(G.p, [q.x, q.z], 24));
-  if (!w) return;
+  if (!w) return folkClap(e, n);
   G.shown = G.shown || {};
   if (now() - (G.shown[w.npc] || 0) < 150000) return;
   G.shown[w.npc] = now();
@@ -526,7 +567,7 @@ function perform(n) {
   after(T.T * 0.7, () => {
     give('bits', pay);
     snd('clap');
-    const nm = w.npc === 'maren' ? 'Maren' : QUESTS.find((q) => q.at === w.npc).by;
+    const nm = nameOf(w.npc);
     UI.toast(`${nm} applauds. ${pay} bits.`);
     if (w.npc !== 'maren') ev('show');
   });
@@ -1229,6 +1270,7 @@ function newCart() {
     roll: 0,
     spin: 0,
     load: G.haul ? G.haul.c : 0,
+    kind: G.haul ? G.haul.k : '',
     hop: 0,
     bob: 0,
     hit: null,
@@ -1242,6 +1284,8 @@ function placeCart(e) {
   C.x = e.x - Math.sin(e.yaw) * L;
   C.z = e.z - Math.cos(e.yaw) * L;
   C.y = groundAt(C.x, C.z, e.y + 1);
+  C.g0 = undefined;
+  C.vy0 = 0;
 }
 function hitch() {
   const e = W.ride,
@@ -1355,62 +1399,8 @@ function cartStep(dt) {
       Math.max(0, acc - 6) * 0.00025 +
       Math.max(0, Math.abs(ty) / dt - 1.1) * 0.0004 * e.v * dt * 60 * 0.2 +
       (off ? Math.max(0, e.v - 7) * 0.0016 * dt : 0);
-    G.haul.cond = Math.max(0.4, G.haul.cond - hurt);
+    G.haul.cond = Math.max(Math.min(0.4, G.haul.cond), G.haul.cond - hurt * (G.haul.frail || 1));
   }
-}
-/* work for the wagon: a few loads at each station, new ones every day */
-function haulOffers(id) {
-  const r = rng(G.days * 53 + id.charCodeAt(0) * 7 + id.length * 31 + 3),
-    all = ['home', ...STATIONS.filter((s) => G.st.includes(s.id)).map((s) => s.id)].filter((x) => x !== id),
-    out = [];
-  if (!all.length) return out;
-  for (let i = 0; i < 3; i++) {
-    const to = all[Math.floor(r() * all.length)],
-      c = 2 + Math.floor(r() * (i ? 5 : 2)),
-      n = GOODS[Math.floor(r() * GOODS.length)],
-      a = stp(id),
-      b = stp(to),
-      d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    if (!out.some((o) => o.n === n))
-      out.push({ to, c, n, d: Math.round(d), pay: Math.round((22 + d * 0.062) * (1 + c * 0.4)), need: 24 + c * 6 });
-  }
-  return out;
-}
-const cartHere = () => W.cart && Math.hypot(W.cart.x - G.p.x, W.cart.z - G.p.z) < 60,
-  placeName = (id) => (id === 'home' ? 'Larkmeadow' : STATIONS.find((s) => s.id === id).name);
-function takeHaul(id, i) {
-  const o = haulOffers(id)[i];
-  if (!o || G.haul || !cartHere()) return;
-  G.haul = { ...o, from: id, cond: 1, i };
-  G.hd = G.hd || {};
-  G.hd[id + G.days + '_' + i] = 1;
-  W.cart.load = o.c;
-  snd('build');
-  UI.toast(`Loaded ${o.n} for ${placeName(o.to)}`);
-  UI.dirty = 1;
-  save();
-}
-function haulCheck() {
-  const H_ = G.haul;
-  if (!H_ || !W.cart) return;
-  const s = stp(H_.to);
-  if (Math.hypot(G.p.x - s[0], G.p.z - s[1]) > (H_.to === 'home' ? 50 : 44) || !cartHere()) return;
-  const pay = Math.round(H_.pay * (0.3 + 0.7 * H_.cond)),
-    h = activeHorse();
-  G.haul = null;
-  W.cart.load = 0;
-  give('bits', pay);
-  if (h) {
-    learn(h, 'str', 0.5 + H_.c * 0.12);
-    addTrust(h, 3);
-  }
-  ev('haul');
-  snd('win');
-  UI.banner(
-    `Delivered to ${placeName(H_.to)}`,
-    `${H_.n[0].toUpperCase() + H_.n.slice(1)}, ${Math.round(H_.cond * 100)}% sound. ${pay} bits.`,
-  );
-  save();
 }
 const makeGear = (k) => {
   const g = GEAR[k];
@@ -1441,6 +1431,19 @@ const sag = (a, b, d, n = 9) =>
   });
 const ROPE = [0.86, 0.74, 0.5],
   DARKL = [0.24, 0.16, 0.12];
+/* from the collar to the wagon, and the reins back to the driver's hands */
+function traces(T, C, hand) {
+  if (C && C.hit && C.hit.bones && C.bones) {
+    const e = C.hit,
+      B = C.bones.subarray(0, 16);
+    for (const m of [1, -1]) {
+      T.push({ pts: sag(HORSE.spot(e, [m * -0.2, -0.42, 0.72], 0), M4.pt(B, m * 0.5, 0.92, 1.04), 0.02, 4), r: 0.014, c: DARKL });
+      const b = HORSE.bitOf(e, -m),
+        r = HORSE.spot(e, [-m * 0.07, -0.045, 1.02], 1);
+      T.push({ pts: [...sag(hand(m > 0 ? 0 : 1), r, 0.07, 7), ...sag(r, b, 0.03, 5).slice(1)], r: 0.009, c: DARKL });
+    }
+  }
+}
 function lifeTubes() {
   const T = [],
     P = W.pr,
@@ -1506,17 +1509,8 @@ function lifeTubes() {
     }
     T.push({ pts: K, r: 0.011, c: ROPE });
   }
-  const C = W.cart;
-  if (C && C.hit && C.hit.bones && C.bones) {
-    const e = C.hit,
-      B = C.bones.subarray(0, 16);
-    for (const m of [1, -1]) {
-      T.push({ pts: sag(HORSE.spot(e, [m * -0.2, -0.42, 0.72], 0), M4.pt(B, m * 0.5, 0.92, 1.04), 0.02, 4), r: 0.014, c: DARKL });
-      const b = HORSE.bitOf(e, -m),
-        r = HORSE.spot(e, [-m * 0.07, -0.045, 1.02], 1);
-      T.push({ pts: [...sag(hand(m > 0 ? 0 : 1), r, 0.07, 7), ...sag(r, b, 0.03, 5).slice(1)], r: 0.009, c: DARKL });
-    }
-  }
+  traces(T, W.cart, hand);
+  folkTubes(T);
   return T;
 }
 
@@ -1546,6 +1540,7 @@ function lifeStep(dt, paused) {
   if (!paused) lassoStep(dt);
   cartStep(dt);
   W.pr.bench = cartOn(e) ? W.cart : null;
+  W.pr.seat = W.pr.bench && G.haul && G.haul.k === 'seat' ? -0.36 : 0;
   W.pr.carry = G.bucket && !e && W.mode === 'play' && !W.busy ? 1 : 0;
   if (e) G.bucket = 0;
   if (e && e.hopT > 0) {

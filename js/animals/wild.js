@@ -951,7 +951,7 @@ function denFor(k, near, far) {
       R0 = Math.hypot(x, z);
     if (R0 > 1400 || bridgeAt(x, z) > -50) continue;
     if (F.wet ? h > -0.7 : F.bank ? h < 0.12 || h > 1.1 : h < 1 || steepAt(x, z) > 0.7) continue;
-    if (!F.wet && (R0 < 64 || STATIONS.some((s) => Math.hypot(x - s.p[0], z - s.p[1]) < 20))) continue;
+    if (!F.wet && (R0 < 64 || STATIONS.some((s) => Math.hypot(x - s.p[0], z - s.p[1]) < (s.town ? 52 : 20)))) continue;
     if (F.bank && Math.min(hAt(x + 5, z), hAt(x - 5, z), hAt(x, z + 5), hAt(x, z - 5)) > -0.15) continue;
     const s = (-GROUND[tAt(x, z) * 4 + 3] / 255) * 1.2 - (ROADD[tAt(x, z)] < 16 ? 1.5 : 0) + Math.random() * 0.5;
     if (s > bs) {
@@ -1467,6 +1467,8 @@ function hatch() {
   nearProps(p.x, p.z, 19, [PT.FLOWER, PT.FLAX, PT.ROSE, PT.CHERRY], (t, k, x, y, z, s, d) => {
     if (d > 5) L.push([x, z, t === PT.CHERRY ? 2.6 : 0.5]);
   });
+  for (const q of Y.L)
+    if (PIECE[q.k].g === 'bed' && Math.hypot(q.x - p.x, q.z - p.z) < 26) for (let i = 0; i < 4; i++) L.push([q.x, q.z, 0.62]);
   let x,
     z,
     y = 0.6,

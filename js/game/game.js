@@ -220,6 +220,7 @@ function push(e, r) {
     }
   });
   for (const c of W.walls || []) {
+    if (c.y !== undefined && e.y > c.y) continue;
     const dx = e.x - c.x,
       dz = e.z - c.z;
     if (dx * dx + dz * dz > 400) continue;
@@ -239,6 +240,8 @@ function push(e, r) {
     }
   }
   railing(e, r);
+  yardPush(e, r);
+  timberPush(e, r);
 }
 /* Shape one step to the ground ahead. Hills only slow you; past `lim` the climb fades out and you
    slip along the foot of the cliff instead of stopping. Banks by the water can always be climbed. */
@@ -449,7 +452,7 @@ function thinkHorse(e, dt) {
       sp = ride ? ride.v : p.v,
       noise = p.sneak ? (sp > 0.3 ? 5.2 : 3.4) : ride ? 13 + sp * 1.5 : 7 + sp * 3.8,
       facing = Math.cos(angDiff(e.yaw, toP)),
-      N = noise * (0.72 + 0.28 * facing) * (0.7 + e.d.wild * 0.55) * (e.calm > 0 ? 0.45 : 1) * hush();
+      N = noise * (0.72 + 0.28 * facing) * (0.7 + e.d.wild * 0.55) * (e.calm > 0 ? 0.45 : 1) * (1 - 0.07 * quietOf()) * hush();
     e.calm = Math.max(0, (e.calm || 0) - dt);
     if (e.ai !== 'flee') {
       e.aw = clamp(e.aw + (dist < N ? (1.15 - dist / N) * 1.5 : -0.28) * dt, 0, 1);
@@ -494,6 +497,12 @@ function thinkHorse(e, dt) {
   if (e.ai === 'come' && e.do && e.do.k !== 'shake') e.do = null;
   if ((e.do || e.ai !== 'come') && lifeOf(e, dt, dist)) return;
   if (e.ai === 'come') settle(e, dt);
+  if ((e.ai === 'come' || e.ai === 'follow') && e.v > 4 && !e.air && (W.fell.length || Math.hypot(e.x, e.z) < YM)) {
+    const k = e.v * 0.34 + 0.9,
+      X = e.x + Math.sin(e.yaw) * k,
+      Z = e.z + Math.cos(e.yaw) * k;
+    if (fenced(e.x, e.z, X, Z) || barred(e.x, e.z, X, Z)) jumpHorse(e);
+  }
   if (e.ai === 'come') {
     const stop = 2.6;
     if (dist > 170) {
@@ -556,7 +565,7 @@ function thinkHorse(e, dt) {
         r = 3 + Math.random() * (e.rad || 14),
         x = e.home[0] + Math.cos(a) * r,
         z = e.home[1] + Math.sin(a) * r;
-      if (hAt(x, z) > 1.5) {
+      if (hAt(x, z) > 1.5 && !fenced(e.x, e.z, x, z)) {
         e.go = [x, z];
         e.ai = 'wander';
         e.aiT = 14;
@@ -687,6 +696,7 @@ function dismount() {
   W.ride = null;
   e.home = [e.x, e.z];
   e.rad = 7;
+  if (onLand(e.x, e.z)) e.d.spot = [r2(e.x), r2(e.z)];
   W.jumpT = 0;
   snd('mount');
 }
@@ -737,7 +747,7 @@ function stableYard() {
     const e = entOf(h.id);
     if (i++ < 7 && home) {
       if (!e) {
-        const s = YARD[i - 1];
+        const s = h.spot || YARD[i - 1];
         spawn(h, s[0], s[1], { rad: 6 });
       }
     } else if (e && e !== W.ride) dropEnt(e);
@@ -1060,7 +1070,7 @@ function rideStep(dt) {
       wy = e.yaw;
     }
   } else {
-    e.spT += dt * (d.trait === 'owl' && (W.hour > 20 || W.hour < 5) ? 1.7 : 1) * careMul(d);
+    e.spT += dt * (d.trait === 'owl' && (W.hour > 20 || W.hour < 5) ? 1.7 : 1) * careMul(d) * (1 + 0.08 * windOf());
     if (e.spT > 3.6 && e.sp < spursOf(d)) {
       e.sp++;
       e.spT = 0;
@@ -1128,8 +1138,8 @@ function rideStep(dt) {
   A.sneak = A.stoop = A.jump = 0;
 }
 function roadPull(e) {
-  if (ROADD[tAt(e.x, e.z)] > 26) return null;
-  let b = 1e9,
+  if (ROADD[tAt(e.x, e.z)] > 26 || STATIONS.some((s) => Math.hypot(s.p[0] - e.x, s.p[1] - e.z) < 24)) return null;
+  /* and never into a station tent */ let b = 1e9,
     r,
     k;
   for (const P of ROADS)
@@ -1244,10 +1254,7 @@ function footStep(dt) {
     }
   } else p.st = Math.min(100, p.st + dt * 20);
   if (deep) v *= 0.55;
-  if (W.busy) {
-    v = 0;
-    actStep(dt);
-  }
+  if (W.busy) v = m > 0.5 && W.act && W.act.st && !W.act.on ? ((W.act = null), (W.busy = 0), v) : actStep(dt) || 0;
   if (m > 0.12 && v) p.yaw = dampAng(p.yaw, camDir(sx, sy), 11, dt);
   p.v = damp(p.v || 0, v, 10, dt);
   if (p.v < 0.03) p.v = 0;
@@ -1307,13 +1314,14 @@ const ACTS = {
   pull: { per: 0.85, n: 1, at: 0.48, s: 'pick' },
   open: { per: 0.8, n: 1, at: 0.55, s: 'mount' },
 };
-/* o: {at: [x, z, how far to stand], n: strokes, hit: called on every stroke} */
+/* o: {at: [x, z, how far to stand], stand: the very spot to stand on, n: strokes, h: how high above your feet the axe lands, hit: called on every stroke} */
 function busy(kind, fn, o = {}) {
   const a = ACTS[kind];
-  W.act = { ...a, k: kind, n: o.n || a.n, t: 0, i: 0, fn, hit: o.hit, to: o.at };
+  W.act = { ...a, k: kind, n: o.n || a.n, h: o.h, t: 0, i: 0, fn, hit: o.hit, to: o.at, st: o.stand };
   W.busy = 1;
   if (o.at && !W.ride) G.p.yaw = Math.atan2(o.at[0] - G.p.x, o.at[1] - G.p.z);
 }
+/* returns how fast to walk, while the spot to stand on is still a few steps off. Pushing the stick calls it off */
 function actStep(dt) {
   const a = W.act;
   if (!a) {
@@ -1321,8 +1329,23 @@ function actStep(dt) {
     return;
   }
   const p = G.p;
+  if (a.st && !a.on) {
+    const dx = a.st[0] - p.x,
+      dz = a.st[1] - p.z,
+      d = Math.hypot(dx, dz);
+    a.w = (a.w || 0) + dt;
+    if (d > 0.28 && a.w < 1.8) {
+      p.yaw = dampAng(p.yaw, Math.atan2(dx, dz), 18, dt);
+      return clamp(d * 5, 1.8, 4.4);
+    }
+    a.on = 1;
+  }
   a.t += dt;
-  if (a.to && !W.ride) {
+  if (a.st) {
+    p.x = damp(p.x, a.st[0], 9, dt);
+    p.z = damp(p.z, a.st[1], 9, dt);
+    p.yaw = dampAng(p.yaw, Math.atan2(a.to[0] - p.x, a.to[1] - p.z), 14, dt);
+  } else if (a.to && !W.ride) {
     const dx = p.x - a.to[0],
       dz = p.z - a.to[1],
       d = Math.hypot(dx, dz) || 1,
@@ -1356,21 +1379,11 @@ function give(k, n = 1, quiet) {
   UI.dirty = 1;
 }
 const cutSet = new Map();
-function harvest(t, k, secs, hide = true) {
-  const id = t * 1e5 + k;
-  cutSet.set(id, { t, k, at: W.t + secs, s: PROPS[t].d[k * 8 + 4], hide });
-  if (hide) PROPS[t].d[k * 8 + 4] = 0;
-}
-function regrow() {
-  for (const [id, c] of cutSet)
-    if (W.t > c.at) {
-      const o = c.k * 8,
-        P = PROPS[c.t].d;
-      if (Math.hypot(P[o] - G.p.x, P[o + 2] - G.p.z) > 40) {
-        if (c.hide) P[o + 4] = c.s;
-        cutSet.delete(id);
-      }
-    }
+/* secs: when it comes back at the latest, if you stay about. See regrow in timber.js */
+function harvest(t, k, secs) {
+  const o = k * 8 + 4;
+  cutSet.set(t * 1e5 + k, { t, k, at: W.t + secs, s: PROPS[t].d[o] });
+  PROPS[t].d[o] = 0;
 }
 const hauls = () => {
   if (W.cart && Math.hypot(W.cart.x - G.p.x, W.cart.z - G.p.z) < 48) return 3;
@@ -1406,8 +1419,9 @@ function shiverStep(dt) {
 function gather(t, k, x, y, z) {
   const P = PROPS[t],
     s = P.d[k * 8 + 4],
-    face = () => [x + (G.p.x - x) * 0.25, z + (G.p.z - z) * 0.25],
-    bark = P.wood ? (t === PT.JOSHUA || t === PT.DEAD ? [0.56, 0.64, 0.38] : [P.d[k * 8 + 5], P.d[k * 8 + 6], P.d[k * 8 + 7]]) : 0;
+    rot = P.d[k * 8 + 3],
+    face = () => [x + (G.p.x - x) * 0.25, z + (G.p.z - z) * 0.25];
+  if (P.wood) return chop(t, k, x, y, z);
   if (t === PT.FRUIT)
     return busy(
       'apple',
@@ -1451,7 +1465,14 @@ function gather(t, k, x, y, z) {
         give('wood', 4 * hauls());
         harvest(t, k, 700);
         snd('crack');
+        snd('rails', 0.4);
         leaves(x, y + 0.5, z, C.bark, 8);
+        tumble(
+          [-0.9, -0.3, 0.3, 0.9].map((d) => [x + Math.cos(rot) * d * s, y + 0.3, z - Math.sin(rot) * d * s]),
+          0.24 * s,
+          rot,
+          C.bark,
+        );
       },
       {
         at: [x, z, 0.98],
@@ -1465,7 +1486,9 @@ function gather(t, k, x, y, z) {
     return busy(
       'pick',
       () => {
-        give('stone', (2 + (Math.random() < 0.5)) * hauls());
+        const n = 2 + (Math.random() < 0.5);
+        lumps(x, y - 0.1, z, 0.45 * s, n, [P.d[k * 8 + 5], P.d[k * 8 + 6], P.d[k * 8 + 7]]);
+        give('stone', n * hauls());
         harvest(t, k, 700);
         snd('crack');
         leaves(x, y + 0.4, z, C.stone, 9);
@@ -1483,6 +1506,7 @@ function gather(t, k, x, y, z) {
     return busy(
       'pick',
       () => {
+        lumps(x, y, z, 0.7 * s, 3, [0.98, 0.7, 0.42]);
         give('iron', (1 + (Math.random() < 0.5)) * hauls());
         give('stone', 1);
         harvest(t, k, 900);
@@ -1496,25 +1520,6 @@ function gather(t, k, x, y, z) {
           const f = face();
           sparks(f[0], y + 0.6, f[1]);
           leaves(f[0], y + 0.5, f[1], [0.93, 0.72, 0.42], 4);
-        },
-      },
-    );
-  if (P.wood)
-    return busy(
-      'axe',
-      () => {
-        give('wood', 2 * hauls());
-        harvest(t, k, 500, false);
-        snd('crack');
-        if (Math.random() < 0.2) give('seed', 2);
-      },
-      {
-        at: [x, z, P.r * s + 0.72],
-        hit: () => {
-          shiver(t, k);
-          const f = [lerp(x, G.p.x, 0.3), lerp(z, G.p.z, 0.3)];
-          leaves(f[0], y + 1.1, f[1], [0.9, 0.74, 0.52], 5);
-          if (t !== PT.DEAD) leaves(x, y + 3.6 * s, z, bark, 7);
         },
       },
     );
@@ -1563,8 +1568,15 @@ function findCtx() {
   for (const n of W.people)
     if (n.npc) {
       const d = D(n.x, n.z);
-      if (d < (e ? 6 : 3.4)) add(d * 0.5, 'Talk', () => talk(n), n.x, n.y + 2, n.z);
+      if (d < (e ? 6 : 3.4)) add(d * 0.5, talkLabel(n.npc), () => talk(n), n.x, n.y + 2, n.z);
     }
+  if (!W.race) {
+    folkCtx(add);
+    troveCtx(add);
+    portCtx(add);
+    const b = baleNear();
+    if (b) add(0.2, 'Heave on', () => heave(b), b[0], hAt(b[0], b[1]) + 1.6, b[1]);
+  }
   if (!e && D(...WELL) < 2.7 && !G.bucket) add(D(...WELL) * 0.6, 'Draw water', drawWater, WELL[0], HOME_Y + 1.6, WELL[1]);
   if (!e && G.bucket && D(...TROUGH) < 3.2) add(0.1, 'Pour', pourWater, TROUGH[0], HOME_Y + 1.2, TROUGH[1]);
   const ct = W.cart;
@@ -1690,12 +1702,12 @@ function findCtx() {
         else add(m * 0.5, 'Mount', () => mount(h), h.x, h.y + 1.9 * h.sc, h.z);
       }
     }
+  if (!e && !W.race) trunkCtx(add);
   if (!W.race)
     nearProps(p.x, p.z, e ? 3.8 : 3.4, e ? [PT.FRUIT, PT.FLAX, PT.FLOWER] : GATHER, (t, k, x, y, z, s, d) => {
       if (e && e.v > 4) return;
-      const P = PROPS[t];
-      if (P.wood && cutSet.has(t * 1e5 + k)) return;
-      const m = d - P.r * s;
+      const P = PROPS[t],
+        m = d - P.r * s;
       if (m > (t === PT.FRUIT ? 2.8 : 2)) return;
       add(
         m + (P.wood ? 1.6 : 0.8),
@@ -1808,6 +1820,7 @@ function openChest(c) {
     'open',
     () => {
       G.chests.push(c.id);
+      G.marks = G.marks.filter((m) => m[0] !== 'chests' || m[1] !== c.id);
       snd('win');
       puff(c.x, c.y + 0.5, c.z, 14, 0.5, [1, 0.85, 0.45]);
       learnRecipe(CHEST_LOOT[c.id]);
@@ -1835,6 +1848,7 @@ function buildUp(id) {
   if (id === 'field') G.field.length = PLOTN[t];
   if (id === 'lodge' && t === 1) G.lodge = now();
   layout();
+  makeWay(id);
   const [x, z] = BUILD[id].pos;
   for (let i = 0; i < 5; i++) puff(x + (Math.random() - 0.5) * 8, HOME_Y + 1, z + (Math.random() - 0.5) * 6, 9, 1.2, [0.96, 0.9, 0.75]);
   snd('build');
@@ -1869,254 +1883,6 @@ function wear(h, t, k) {
   save();
 }
 
-/* ---------- quests ---------- */
-const QM = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
-const mainNext = () => QUESTS.find((q) => !q.at && !G.qd.includes(q.id));
-const goalN = (q, i) => {
-  const g = q.g[i];
-  if (g.c) return g.c(G);
-  if (g.s) return [g.s(G) ? 1 : 0, 1];
-  return [Math.min(g.n, (G.q[q.id] || [])[i] || 0), g.n];
-};
-const goalsDone = (q) =>
-  q.g.every((g, i) => {
-    const [a, b] = goalN(q, i);
-    return a >= b;
-  });
-function ev(name, n = 1) {
-  if (!G) return;
-  let ch = 0;
-  for (const id in G.q) {
-    const q = QM[id];
-    q.g.forEach((g, i) => {
-      if (g.e === name && G.q[id][i] < g.n) {
-        G.q[id][i] = Math.min(g.n, G.q[id][i] + n);
-        ch = 1;
-      }
-    });
-  }
-  if (ch) checkQuests();
-  UI.dirty = 1;
-}
-function checkQuests() {
-  for (const id in G.q) {
-    const q = QM[id];
-    if (goalsDone(q) && !G.qr.includes(id)) {
-      G.qr.push(id);
-      snd('quest');
-      UI.toast(`${q.n}: done. Return to ${q.by}.`);
-    }
-  }
-  UI.dirty = 1;
-}
-function startQuest(q) {
-  G.q[q.id] = q.g.map(() => 0);
-  G.track = q.id;
-  snd('quest');
-  UI.banner(q.n, q.g.map((g) => g.t).join(' · '));
-  checkQuests();
-  save();
-  if (q.id === 's_gold') spawnPip();
-}
-function finishQuest(q) {
-  delete G.q[q.id];
-  G.qd.push(q.id);
-  G.qr = G.qr.filter((x) => x !== q.id);
-  for (const [k, n] of Object.entries(q.r)) k === 'recipe' ? learnRecipe(n) : give(k, n);
-  if (G.track === q.id) G.track = Object.keys(G.q)[0] || null;
-  snd('win');
-  save();
-}
-function talk(n) {
-  const face = Math.atan2(G.p.x - n.x, G.p.z - n.z);
-  n.yaw = face;
-  if (!W.ride) G.p.yaw = face + Math.PI;
-  if (n.npc === 'maren') {
-    const q = mainNext();
-    if (!q) return UI.say('Maren', ['Go on. The hills are out there and I have tea.']);
-    if (!G.q[q.id]) return UI.say('Maren', q.say, () => startQuest(q));
-    if (goalsDone(q))
-      return UI.say('Maren', [q.end], () => {
-        finishQuest(q);
-        const x = mainNext();
-        if (x) UI.say('Maren', x.say, () => startQuest(x));
-      });
-    return UI.say(
-      'Maren',
-      [
-        {
-          m1: 'The red ones, west of the yard. He likes them cold.',
-          m5: 'Slow feet. Come up behind them, and offer an apple if they lift their heads.',
-          m14: 'Ask at the stations. Each one has a story it only half believes.',
-        }[q.id] || `Still working on "${q.n}"? No hurry. Good things take a season.`,
-      ],
-      null,
-      [
-        ['Horses', () => UI.open('horses')],
-        ['Goodbye', () => 0],
-      ],
-    );
-  }
-  const id = n.npc,
-    q = QUESTS.find((q) => q.at === id),
-    s = STATIONS.find((s) => s.id === id),
-    menu = () =>
-      UI.say(
-        q.by,
-        [
-          pick([
-            `Welcome back to ${s.name.replace(' Station', '')}.`,
-            'Water in the trough, hay in the net. What do you need?',
-            `Good horse, that one.`,
-          ]),
-        ],
-        null,
-        [
-          ['Trade', () => UI.open('trade', id)],
-          ['Stable', () => UI.open('horses')],
-          ['Courier work', () => courier(id)],
-          ...(G.gear.wagon ? [['Haulage', () => UI.open('haul', id)]] : []),
-          ...(q.rumour && !G.leg.includes(q.rumour)
-            ? [
-                [
-                  'Rumours',
-                  () => {
-                    if (!G.rum.includes(q.rumour)) G.rum.push(q.rumour);
-                    UI.say(q.by, [RUMOUR[q.rumour]], () => UI.toast('Marked on your map'));
-                  },
-                ],
-              ]
-            : []),
-          ['Goodbye', () => 0],
-        ],
-      );
-  if (!G.qd.includes(q.id)) {
-    if (!G.q[q.id]) return UI.say(q.by, q.say, () => startQuest(q));
-    if (goalsDone(q)) return UI.say(q.by, [q.end], () => finishQuest(q));
-  }
-  menu();
-}
-function courier(id) {
-  if (G.job)
-    return UI.say(QUESTS.find((q) => q.at === id).by, [
-      `You're already carrying ${G.job.n} to ${STATIONS.find((s) => s.id === G.job.to).name}.`,
-    ]);
-  const o = STATIONS.filter((s) => s.id !== id),
-    s = pick(o),
-    a = stp(id),
-    d = Math.hypot(a[0] - s.p[0], a[1] - s.p[1]),
-    n = pick(['a crate of lamp oil', 'sealed letters', 'a wheel of cheese', 'spare horseshoes', 'medicine', 'a very quiet hen']),
-    pay = Math.round(18 + d * 0.05);
-  UI.say(QUESTS.find((q) => q.at === id).by, [`${n[0].toUpperCase() + n.slice(1)} for ${s.name}. ${pay} bits when it arrives.`], null, [
-    [
-      'Take it',
-      () => {
-        G.job = { to: s.id, pay, n };
-        UI.dirty = 1;
-        save();
-      },
-    ],
-    ['Not today', () => 0],
-  ]);
-}
-/* where the gold arrow points */
-function questTarget() {
-  if (W.race) {
-    const r = W.race,
-      g = r.c.gates[r.i % r.c.gates.length];
-    return { x: g[0], z: g[1], y: hAt(...g) + 3.4, l: 'Gate' };
-  }
-  if (G.haul && W.cart && W.cart.hit) {
-    const s = stp(G.haul.to);
-    return { x: s[0], z: s[1], y: hAt(...s) + 6, l: placeName(G.haul.to) };
-  }
-  if (G.mark) return { x: G.mark[0], z: G.mark[1], y: hAt(...G.mark) + 2, l: 'Marker' };
-  const m = { x: MAREN[0], z: MAREN[1], y: HOME_Y + 2.3, l: 'Maren' };
-  let q = QM[G.track] && G.q[G.track] ? QM[G.track] : null;
-  if (!q) {
-    const n = mainNext();
-    if (n && !G.q[n.id]) return m;
-    if (G.job) {
-      const s = STATIONS.find((s) => s.id === G.job.to);
-      return { x: s.p[0], z: s.p[1], y: s.y + 6, l: s.name };
-    }
-    return null;
-  }
-  if (goalsDone(q)) {
-    if (!q.at) return m;
-    const s = STATIONS.find((s) => s.id === q.at);
-    return { x: s.p[0], z: s.p[1] + 3, y: s.y + 2.4, l: q.by };
-  }
-  const i = q.g.findIndex((g, i) => {
-      const [a, b] = goalN(q, i);
-      return a < b;
-    }),
-    at = q.g[i].at;
-  if (!at) return null;
-  const P = (x, z, l, h = 2.4) => ({ x, z, y: hAt(x, z) + h, l });
-  if (BUILD[at]) {
-    const f = at === 'field' && G.b.field ? BUILD.field.pos : frontOf(at);
-    return P(f[0], f[1], BUILD[at].n);
-  }
-  if (at.startsWith('st:')) {
-    const s = STATIONS.find((s) => s.id === at.slice(3));
-    return P(...s.p, s.name, 7);
-  }
-  if (at.startsWith('course:')) {
-    const c = COURSES.find((c) => c.id === at.slice(7));
-    return P(...c.gates[0], c.name, 4);
-  }
-  if (at.startsWith('chest:')) {
-    const c = CHESTS[+at.slice(6)];
-    return P(c.x, c.z, 'Island trunk');
-  }
-  if (at === 'horse') {
-    const e = entOf(G.active);
-    return e && e !== W.ride ? P(e.x, e.z, e.d.name) : null;
-  }
-  if (at === 'herd') {
-    let b = null,
-      bd = 1e9;
-    for (const e of W.horses)
-      if (e.wild) {
-        const d = Math.hypot(e.x - G.p.x, e.z - G.p.z);
-        if (d < bd) {
-          bd = d;
-          b = e;
-        }
-      }
-    return b ? P(b.x, b.z, 'Wild herd') : P(...HERDS[0].p, 'Wild herd');
-  }
-  if (at === 'apple') {
-    if (W.t > (W.apT || 0)) {
-      W.apT = W.t + 1;
-      let b = 1e9;
-      W.ap = null;
-      nearProps(G.p.x, G.p.z, 190, [PT.FRUIT], (t, k, x, y, z, s, d) => {
-        if (d < b) {
-          b = d;
-          W.ap = [x, z];
-        }
-      });
-    }
-    return W.ap ? P(...W.ap, 'Apple tree', 3.5) : null;
-  }
-  if (at === 'pip') {
-    const e = W.horses.find((e) => e.pip);
-    return e && e.ai === 'follow' ? P(...stp('gold'), 'Goldenrod Station', 7) : P(...PIP, 'Pip');
-  }
-  return null;
-}
-const PIP = [-60, 930];
-function spawnPip() {
-  if (W.horses.some((e) => e.pip)) return;
-  const r = rng(31),
-    d = newHorse('runner', r, { name: 'Pip' });
-  d.coat = makeCoat('palomino', 1, r);
-  const e = spawn(d, ...PIP, { pip: true, rad: 10 });
-  e.d.id = -5;
-}
-
 /* ---------- races ---------- */
 function startRace(c) {
   if (cartOn(W.ride)) return UI.toast('Leave the wagon behind first');
@@ -2129,10 +1895,11 @@ function startRace(c) {
   e.z = g[1];
   e.y = groundAt(...g);
   e.fl0 = undefined;
-  e.yaw = Math.atan2(n[0] - g[0], n[1] - g[1]);
+  e.yaw = c.face ?? Math.atan2(n[0] - g[0], n[1] - g[1]);
   e.v = 0;
   e.sp = spursOf(e.d);
   cam.yaw = e.yaw;
+  W.fx = null;
   W.race = { c, i: 1, t: 0, cd: 3.2 };
   UI.race(true);
   snd('beep');
@@ -2151,7 +1918,11 @@ function raceStep(dt) {
   if (!W.ride) return endRace(false);
   const n = r.c.gates.length,
     g = r.c.gates[r.i % n];
-  if (Math.hypot(G.p.x - g[0], G.p.z - g[1]) < 5.2) {
+  if (Math.hypot(G.p.x - g[0], G.p.z - g[1]) < (r.c.line ? 7 : 5.2)) {
+    if (r.c.line) {
+      snd('gate');
+      return endDuel(true);
+    }
     r.i++;
     snd('gate');
     puff(g[0], G.p.y + 1, g[1], 12, 0.4, [1, 0.85, 0.4]);
@@ -2473,17 +2244,19 @@ function adopt(h) {
 const atStable = () => {
   const p = G.p;
   if (near(p, [0, 0], 95)) return 'home';
-  const s = STATIONS.find((s) => near(p, s.p, 42));
+  const s = STATIONS.find((s) => near(p, s.p, s.R || 42));
   return s && G.st.includes(s.id) ? s.id : null;
 };
 function travel(id) {
   if (W.race || W.mode !== 'play') return;
+  if (G.haul && W.cart && W.cart.hit)
+    return UI.toast(G.haul.k === 'seat' ? `${G.haul.n} would like to see the road` : 'Not with a load on. This one has to be driven.');
   const p = stp(id),
     e = W.ride || entOf(G.active);
   UI.fade(() => {
     W.horses = W.horses.filter((x) => !x.wild || Math.hypot(x.x - p[0], x.z - p[1]) < 300);
-    const x = p[0] + (id === 'home' ? 3 : -4),
-      z = p[1] + (id === 'home' ? 8 : 10);
+    const x = p[0] + (id === 'home' ? 3 : id === 'port' ? 0 : -4),
+      z = p[1] + (id === 'home' ? 8 : id === 'port' ? 0 : 10);
     G.p.x = x;
     G.p.z = z;
     G.p.y = groundAt(x, z);
@@ -2604,7 +2377,7 @@ const wade = (x, z) => (bridgeAt(x, z) > -50 ? 0 : sstep(0.04, 0.4, -hAt(x, z)))
 /* what a bridge is made of, to the ear */
 const deckOf = (e) => {
   const b = bridgeOn(e.x, e.z);
-  return b && e.y > hAt(e.x, e.z) + 0.3 ? BRIDGE_KINDS[b.kind].sound : '';
+  return b && e.y > hAt(e.x, e.z) + 0.3 ? BRIDGE_KINDS[b.kind].sound : PAVES[paved(e.x, e.z)] || '';
 };
 /* sound and dust land where and when each hoof does. A horse that nobody rides is quieter the farther off it is, and only the nearest is heard at all (see herdStep) */
 function hoofs(e, other) {
@@ -2745,22 +2518,27 @@ function layout() {
   );
   W.walls.push({ x: WELL[0], z: WELL[1], rot: 0.4, w: 0.8, d: 0.8 }, { x: TROUGH[0], z: TROUGH[1], rot: 0, w: 1.3, d: 0.42 });
   W.statics.push({ m: bMesh('board', 1), x: BOARD.pos[0], z: BOARD.pos[1], y: HOME_Y, rot: BOARD.rot, R: 3, far: 400 });
+  for (const c of Y.ch) if (c.m) W.statics.push(c);
+  lightYard();
 }
 function fixedWorld() {
   const st = buildStation();
   W.fixed = [];
   W.stWalls = [];
-  for (const s of STATIONS) {
-    W.fixed.push({ m: st, x: s.p[0], z: s.p[1], y: s.y, rot: 0, R: 18, far: 1500 });
-    W.stWalls.push({ x: s.p[0], z: s.p[1] - 2.6, rot: 0, w: 3, d: 0.5 });
-  }
-  for (const b of BRIDGES) {
-    const q = buildBridge(b),
-      o = { x: b.x, z: b.z, y: 0, rot: Math.atan2(-b.sz, b.sx), R: b.L / 2 + 6, far: 1300 };
-    W.fixed.push({ m: q.m, ...o });
-    if (q.lid) W.fixed.push((b.lid = { m: q.lid, ...o, cut: 0 }));
-  }
+  for (const s of STATIONS)
+    if (!s.town) {
+      W.fixed.push({ m: st, x: s.p[0], z: s.p[1], y: s.y, rot: 0, R: 18, far: 1500 });
+      W.stWalls.push({ x: s.p[0], z: s.p[1] - 2.6, rot: 0, w: 3, d: 0.5 });
+    }
+  for (const b of BRIDGES)
+    if (!b.deck) {
+      const q = buildBridge(b),
+        o = { x: b.x, z: b.z, y: 0, rot: Math.atan2(-b.sz, b.sx), R: b.L / 2 + 6, far: 1300 };
+      W.fixed.push({ m: q.m, ...o });
+      if (q.lid) W.fixed.push((b.lid = { m: q.lid, ...o, cut: 0 }));
+    }
   for (const c of CHESTS) W.fixed.push({ m: MESH.ruin, x: c.x, z: c.z, y: c.y, rot: c.rot, R: 8, far: 900 });
+  fixedPort();
 }
 function dynItems() {
   const I = W.items;
@@ -2785,11 +2563,14 @@ function dynItems() {
       if ((G.orch[i] || 0) < now()) I.push({ m: MESH.fruit1, x: q[0], y: HOME_Y, z: q[1], rot: i * 2.1, s: 0.9 });
     }
   lifeItems(I, hd);
-  for (const s of SHOES)
-    if (!G.shoes.includes(s.id)) {
-      const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < 260) I.push({ m: MESH.shoe, x: s.x, y: s.y + 0.35 + Math.sin(W.t * 2 + s.id) * 0.12, z: s.z, rot: W.t * 1.6, s: 1.15 });
-    }
+  timberItems(I);
+  if (hd < 260) yardItems(I);
+  if (W.plan) I.push({ m: MESH.marker, x: W.plan.x, y: HOME_Y + 0.05, z: W.plan.z, rot: cam.yaw, s: clamp(W.plan.sd / 17, 0.7, 2) });
+  troveItems(I);
+  folkItems(I);
+  portItems(I);
+  if (G.q.w_hay)
+    for (const b of G.bales || []) if (!b[2]) I.push({ m: MESH.hay, x: b[0], y: hAt(b[0], b[1]), z: b[1], rot: b[0] * 1.7, sh: 1, far: 3 });
   for (const c of CHESTS)
     if (Math.hypot(c.x - p.x, c.z - p.z) < 200)
       I.push({ m: G.chests.includes(c.id) ? MESH.chestO : MESH.chest, x: c.x, y: c.y + 0.05, z: c.z, rot: c.rot, sh: 1 });
@@ -2868,6 +2649,15 @@ function fresh() {
     offers: [],
     job: null,
     mark: null,
+    cnt: {},
+    qx: {},
+    work: {},
+    jobs: [],
+    bells: [],
+    plumes: [],
+    bottles: [],
+    marks: [],
+    bales: [],
     gear: {},
     look: { ...LOOK0 },
     ward: [],
@@ -2880,6 +2670,7 @@ function fresh() {
     haul: null,
     cart: null,
     hd: {},
+    yard: [],
     days: 0,
     hour: 7.4,
     dist: 0,
@@ -2942,6 +2733,7 @@ async function openCloud() {
   }
 }
 function begin(g) {
+  if (W.plan) endPlan();
   G = { ...fresh(), ...g };
   G.look = { ...LOOK0, ...G.look };
   Object.assign(W, {
@@ -2959,7 +2751,11 @@ function begin(g) {
     care: null,
     bolt: null,
     camFn: null,
+    fell: [],
+    logs: [],
+    bite: null,
   });
+  regrow(true);
   W.wx.hard = 1;
   W.wx.si = seasonNow().i;
   if (G.gear.wagon) newCart();
@@ -2999,7 +2795,7 @@ function begin(g) {
   W.people = [
     W.pr,
     { npc: 'maren', x: MAREN[0], z: MAREN[1], y: HOME_Y, yaw: 0.3, v: 0, ph: 0, t: 3, an: pan(), m: PM.maren },
-    ...STATIONS.map((s, i) => ({
+    ...STATIONS.filter((s) => !s.town).map((s, i) => ({
       npc: s.id,
       x: s.p[0] + 0.4,
       z: s.p[1] + 2.4,
@@ -3016,13 +2812,28 @@ function begin(g) {
   const lh = G.led && horseById(G.led);
   if (lh && G.led !== G.active) spawn(lh, G.p.x - 3, G.p.z - 3, { ai: 'follow' });
   else G.led = null;
+  /* tack this version does not know, from a save made by another one */ for (const h of G.horses) {
+    if (h.saddle && !SADDLES[h.saddle]) h.saddle = 'trail';
+    if (h.blanket && !BLANKETS[h.blanket]) h.blanket = null;
+  }
   const h = activeHorse();
   if (h) {
     const e = spawn(h, G.p.x + 3.2, G.p.z - 2.5, { ai: 'stand', aiT: 40, yaw: 2.4 });
     e.home = [e.x, e.z];
   }
-  if (G.q.s_gold && !goalsDone(QM.s_gold)) spawnPip();
+  loadYard();
+  mendQuests();
+  hereNowAt = null;
+  W.folk = [];
+  W.fav = null;
+  seatP = null;
+  W.folkT = 6;
+  W.beams = [];
+  W.gulls.length = 0;
+  if (G.q.s_gold) spawnPip(goalsDone(QM.s_gold));
+  townFolk();
   layout();
+  yardBuild(99);
   stableYard();
   W.region = regionAt(G.p.x, G.p.z);
   cam.yaw = Math.PI;
@@ -3148,6 +2959,7 @@ function update(dt) {
     } else if (W.mode === 'train') trainStep(dt);
     else if (W.mode === 'tug') tugStep(dt);
     else if (W.mode === 'care') careStep(dt);
+    else if (W.mode === 'plan') planStep(dt);
     else if (W.ride) rideStep(dt);
     else footStep(dt);
     if (W.race) raceStep(dt);
@@ -3171,6 +2983,16 @@ function update(dt) {
     }
   herdStep(dt);
   lidStep(dt);
+  if (!paused) {
+    troveStep(dt);
+    haulStep(dt);
+  }
+  folkStep(dt, paused);
+  portStep(dt);
+  gateStep(dt);
+  jumpStep(dt);
+  timberStep(dt);
+  yardBuild();
   const A = W.pr.an;
   W.reachT = (W.reachT || 0) - dt;
   W.armT = (W.armT || 0) - dt;
@@ -3196,17 +3018,6 @@ function update(dt) {
     tenth = 0;
     W.ctx = W.mode === 'play' && !paused && !UI.talking ? findCtx() : null;
     UI.tick();
-    for (const s of SHOES)
-      if (!G.shoes.includes(s.id) && Math.hypot(s.x - p.x, s.z - p.z) < 2.4 && Math.abs(s.y - p.y) < 4) {
-        G.shoes.push(s.id);
-        snd('coin');
-        puff(s.x, s.y + 0.8, s.z, 14, 0.3, [1, 0.85, 0.4]);
-        if (G.shoes.length % 4 === 0) {
-          G.grip++;
-          UI.banner(`Grip improved to ${G.grip + 1}`, 'Four lucky horseshoes. You hold on longer when taming.');
-        } else UI.toast(`Lucky horseshoe ${G.shoes.length} of ${SHOES.length}. Every four improves your grip.`);
-        save();
-      }
   }
   sec += dt;
   if (sec > 0.8) {
@@ -3229,7 +3040,7 @@ function update(dt) {
       }
     }
     for (const s of STATIONS)
-      if (near(p, s.p, 40)) {
+      if (near(p, s.p, s.R || 40)) {
         if (!G.st.includes(s.id)) {
           G.st.push(s.id);
           snd('win');
@@ -3238,14 +3049,6 @@ function update(dt) {
           checkQuests();
           save();
         }
-        if (G.job && G.job.to === s.id) {
-          UI.toast(`Delivered ${G.job.n}`);
-          give('bits', G.job.pay);
-          if (activeHorse()) addTrust(activeHorse(), 3);
-          G.job = null;
-          snd('coin');
-        }
-        if (s.id === 'ember') ev('deliver:ember');
         if (s.id === 'gold') {
           const e = W.horses.find((e) => e.pip);
           if (e && e.ai === 'follow' && near(e, s.p, 40)) {
@@ -3261,12 +3064,14 @@ function update(dt) {
       UI.mapDirty = 1;
     }
     checkQuests();
+    if (W.mode === 'play' && !UI.talking && !UI.isOpen) arriveStep();
   }
   slow += dt;
   if (slow > 12) {
     slow = 0;
     stableYard();
     save();
+    keepNudge();
   }
 }
 const push4 = () => {
@@ -3288,6 +3093,8 @@ const push4 = () => {
       add(e.x, e.z, 1.1 * e.sc);
     }
     i = Math.max(i, 1);
+    for (const g of W.folk)
+      if (g.props && g.d < 45) for (const [m, x, z] of g.props) add(x, z, m === MESH.tent ? 2.5 : m === MESH.fire ? 1.5 : 1);
     for (const o of W.fauna.filter((o) => o._v && o._d < 34 && !FAUNA[o.k].wet).sort((a, b) => a._d - b._d)) {
       if (i > 7) break;
       add(o.x, o.z, 0.46 * o.sc * o.in);
@@ -3322,17 +3129,23 @@ function draw() {
     hour: W.hour,
     t: W.t,
     statics: W.statics,
-    horses: W.horses,
-    people: W.people.filter((n) => !n.npc || Math.hypot(n.x - G.p.x, n.z - G.p.z) < 120),
+    horses: W.folk.length ? W.horses.concat(folkHorses()) : W.horses,
+    people: W.people
+      .filter((n) => !n.npc || (Math.hypot(n.x - G.p.x, n.z - G.p.z) < 120 && (n.m || (n.look && dress(n)))))
+      .concat(folkPeople()),
     items: W.items,
     parts: lampGlow(W.parts),
     focus: W.fx || [G.p.x, G.p.y, G.p.z],
+    clear: W.clear,
     push: push4(),
+    felled: logs3(),
     wx: W.wx,
     tubes: G ? lifeTubes : 0,
-    carts: W.cart ? [W.cart] : [],
+    carts: [...(W.cart ? [W.cart] : []), ...folkCarts()],
     prints: W.prints,
     fauna: W.hol.length ? W.fauna.concat(W.hol) : W.fauna,
     flies: W.flies.length,
+    beams: W.beams,
+    ghost: W.plan && W.plan.ghost,
   });
 }

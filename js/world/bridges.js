@@ -1087,6 +1087,7 @@ function lidStep(dt) {
 /* rails hold you on the deck, and off it. e: anything with x, y, z; r: how wide it is */
 function railing(e, r) {
   for (const b of BRIDGES) {
+    if (b.deck) continue;
     const dx = e.x - b.x,
       dz = e.z - b.z,
       f = dx * b.sx + dz * b.sz;
@@ -1108,8 +1109,9 @@ function railing(e, r) {
 /* a warm haze round every lantern after dark */
 function lampGlow(P) {
   const n = sstep(18.6, 19.8, W.hour) + 1 - sstep(4.8, 6.4, W.hour);
-  if (n < 0.05) return P;
   const o = [];
+  lightGlow(o);
+  if (n < 0.05) return o.length ? P.concat(o) : P;
   for (const b of BRIDGES)
     if (Math.hypot(b.x - G.p.x, b.z - G.p.z) < 150)
       for (const [x, y, z] of b.lamps || []) {
@@ -1119,5 +1121,7 @@ function lampGlow(P) {
           { x, y, z, s: 1.7 * k, c: [1, 0.66, 0.3], a: 0.11 * n, l: 1, L: 1 },
         );
       }
+  if (Math.hypot(G.p.x, G.p.z) < 220) yardGlow(o, n);
+  folkGlow(o, n);
   return o.length ? P.concat(o) : P;
 }

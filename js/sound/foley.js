@@ -308,7 +308,7 @@ function herdStep(dt) {
   const R = W.ride,
     on = ready() && W.mode !== 'title' && W.mode !== 'train' && !UI.isOpen;
   if (on)
-    for (const e of W.horses) {
+    for (const e of W.folk.length ? W.horses.concat(folkHorses()) : W.horses) {
       if (e === R || e.v < 0.8 || e.air || e.ai === 'roped') continue;
       const h = heard(e.x, e.z);
       if (!h.g) continue;

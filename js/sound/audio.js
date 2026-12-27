@@ -50,7 +50,7 @@ function engine(c) {
   wf.connect(wg);
   wg.connect(out);
   w.start();
-  Object.assign(Snd, { ctx: c, out, nb, rev, wf, wg, rg: null, stuck: false });
+  Object.assign(Snd, { ctx: c, out, nb, rev, wf, wg, rg: null, sg: null, stuck: false });
   ear.t = ear.w = ear.ask = ear.off = arpT = played = 0;
   Snd.jing = 0;
   for (const k in lastAt) delete lastAt[k];
@@ -224,6 +224,29 @@ function hiss(f, q, t, v, type = 'bandpass', at = 0) {
   b.start(s, Math.random());
   b.stop(s + t + 0.02);
 }
+/* air through a falling crown: noise that swells and rises, then stops short */
+function rush(at, len, v) {
+  v *= LV;
+  const c = Snd.ctx,
+    b = c.createBufferSource(),
+    i = c.createBiquadFilter(),
+    g = c.createGain(),
+    s = N + at;
+  b.buffer = Snd.nb;
+  b.loop = true;
+  i.type = 'lowpass';
+  i.Q.value = 0.8;
+  i.frequency.setValueAtTime(190, s);
+  i.frequency.exponentialRampToValueAtTime(720, s + len);
+  g.gain.setValueAtTime(0.0004, s);
+  g.gain.exponentialRampToValueAtTime(v, s + len * 0.92);
+  g.gain.linearRampToValueAtTime(0, s + len + 0.07);
+  b.connect(i);
+  i.connect(g);
+  g.connect(Snd.out);
+  b.start(s, Math.random());
+  b.stop(s + len + 0.1);
+}
 function piano(f, v, at = 0, len = 2.6) {
   for (const [m, a, l] of [
     [1, 1, 1],
@@ -380,6 +403,61 @@ function voice(k, v, x) {
     case 'dig':
       hiss(450, 0.8, 0.16, 0.16);
       break;
+    /* a tree going over: the last fibres, creaks that come faster and faster, and the rush of the crown. x: seconds until it lands */
+    case 'timber': {
+      hiss(560, 0.9, 0.11, 0.26);
+      tone(165, 62, 0.15, 0.15);
+      let t = 0.16;
+      for (let i = 0; i < 11 && t < x * 0.86; i++) {
+        const q = 0.85 + Math.random() * 0.3;
+        hiss((560 - i * 22) * q, 3.2, 0.05, 0.07 + 0.014 * i, 'bandpass', t);
+        if (i % 3 === 1) tone(128 * q, 92, 0.16, 0.03, 'triangle', t);
+        t += 0.23 * (1 - i * 0.066) * q;
+      }
+      rush(x * 0.42, x * 0.6, 0.085);
+      break;
+    }
+    /* and landing: weight first, then branches, then leaves settling */
+    case 'crash':
+      tone(80, 31, 0.42, 0.34);
+      tone(172, 58, 0.2, 0.26, 'triangle');
+      hiss(560, 0.9, 0.26, 0.62, 'lowpass');
+      hiss(210, 0.7, 0.42, 0.28, 'lowpass');
+      [0.035, 0.1, 0.18, 0.28].forEach((t, i) => {
+        hiss((560 - i * 60) * (0.9 + Math.random() * 0.2), 2.6, 0.08, 0.26 - i * 0.05, 'bandpass', t);
+      });
+      hiss(1000, 0.6, 0.8, 0.07, 'lowpass', 0.06);
+      tone(72, 38, 0.18, 0.13, 'sine', 0.21);
+      hiss(420, 0.9, 0.14, 0.18, 'lowpass', 0.21);
+      break;
+    /* things to find, and the harbour */
+    case 'bell':
+      for (const [m, a, l] of [
+        [1, 0.06, 1.9],
+        [2.01, 0.034, 1.3],
+        [2.98, 0.022, 0.8],
+        [4.17, 0.01, 0.45],
+        [0.5, 0.014, 1.6],
+      ])
+        tone(932 * m, 929 * m, l, a, 'sine', 0, 1);
+      hiss(3400, 2, 0.02, 0.035);
+      break;
+    case 'chime':
+      [1568, 1976, 2349, 3136].forEach((f, i) => tone(f, f * 1.004, 0.5, 0.026, 'sine', i * 0.055, 1));
+      break;
+    case 'gull':
+      for (let i = 0; i < 2 + Math.random() * 3; i++) {
+        const q = 0.92 + Math.random() * 0.16,
+          at = i * 0.34;
+        tone(1080 * q, 1580 * q, 0.09, 0.02, 'triangle', at, 1);
+        tone(1580 * q, 890 * q, 0.23, 0.026, 'triangle', at + 0.08, 1);
+        hiss(1500 * q, 5, 0.2, 0.03, 'bandpass', at + 0.07);
+      }
+      break;
+    case 'crackle':
+      for (let i = 0; i < 3; i++)
+        hiss(1500 + Math.random() * 1600, 1.6, 0.014 + Math.random() * 0.012, 0.1, 'bandpass', Math.random() * 0.3);
+      break;
     case 'coin':
       tone(1180, 1180, 0.12, 0.05, 'triangle');
       tone(1570, 1570, 0.3, 0.05, 'triangle', 0.08);
@@ -490,6 +568,31 @@ function voice(k, v, x) {
       tone(120, 60, 0.08, 0.07 * v);
       hiss(500, 0.8, 0.06, 0.06 * v);
       break;
+    case 'latch':
+      hiss(1500, 1.4, 0.03, 0.11);
+      hiss(620, 1.2, 0.05, 0.13, 'bandpass', 0.035);
+      break;
+    case 'rails':
+      [0, 0.1, 0.17, 0.31, 0.37].forEach((t, i) => {
+        const q = 0.85 + Math.random() * 0.4,
+          k = 1 - i * 0.16;
+        hiss(860 * q, 1.8, 0.06, 0.24 * k, 'bandpass', t);
+        hiss(340 * q, 1.1, 0.09, 0.2 * k, 'bandpass', t);
+      });
+      break;
+    case 'set':
+      tone(150, 58, 0.1, 0.16);
+      hiss(720, 1, 0.06, 0.17);
+      hiss(1700, 1, 0.04, 0.06, 'bandpass', 0.015);
+      break;
+    case 'lay':
+      hiss(1800, 0.6, 0.16, 0.1);
+      hiss(760, 0.8, 0.13, 0.12, 'bandpass', 0.02);
+      break;
+    case 'lift':
+      hiss(900, 0.8, 0.1, 0.11);
+      hiss(420, 0.9, 0.09, 0.1, 'bandpass', 0.04);
+      break;
     case 'shake':
       for (let i = 0; i < 7; i++) hiss(900 + i * 90, 1, 0.07, 0.09, 'bandpass', i * 0.11);
       break;
@@ -584,6 +687,25 @@ function score(dt, st) {
     b.start();
   }
   if (Snd.rg) Snd.rg.gain.value = damp(Snd.rg.gain.value, (st.rain || 0) * 0.03, 1.5, dt);
+  if (!Snd.sg && st.sea > 0.02) {
+    const c = Snd.ctx,
+      b = c.createBufferSource(),
+      f = c.createBiquadFilter();
+    Snd.sg = c.createGain();
+    Snd.sg.gain.value = 0;
+    b.buffer = Snd.nb;
+    b.loop = true;
+    f.type = 'lowpass';
+    f.frequency.value = 760;
+    b.connect(f);
+    f.connect(Snd.sg);
+    Snd.sg.connect(Snd.out);
+    b.start();
+  }
+  if (Snd.sg) {
+    /* waves: a slow swell, and a shorter one across it */ const w = 0.5 + 0.34 * Math.sin(gale * 0.92) + 0.16 * Math.sin(gale * 1.57 + 2);
+    Snd.sg.gain.value = damp(Snd.sg.gain.value, (st.sea || 0) * 0.05 * (0.35 + w * w), 3, dt);
+  }
   Snd.wf.frequency.value = damp(Snd.wf.frequency.value, 620 + st.v * 26, 2, dt);
   nextNote -= dt;
   if (N < (Snd.jing || 0)) nextNote = Math.max(nextNote, 1.5);

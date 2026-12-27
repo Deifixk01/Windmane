@@ -219,6 +219,8 @@ const V3 = {
 
 /* ---------- WebGL ---------- */
 let gl;
+/* which texture unit each picture always sits in */
+const UNITS = { uShadow: 0, uNoise: 1, uHeight: 2, uGround: 3, uNorm: 4, uLeafT: 5, uYard: 6, uLamp: 7, uSnowM: 8 };
 class Prog {
   constructor(vs, fs, name, attrs) {
     const mk = (t, s) => {
@@ -243,6 +245,8 @@ class Prog {
         nm = a.name.replace('[0]', '');
       this.u[nm] = [gl.getUniformLocation(p, a.name), a.type, a.size];
     }
+    gl.useProgram(p);
+    for (const k in UNITS) if (this.u[k]) gl.uniform1i(this.u[k][0], UNITS[k]);
   }
   use(o) {
     gl.useProgram(this.p);
@@ -466,6 +470,10 @@ class Geo {
     this.cyl(a, b, w * 0.7, w * 0.7, 4, col, m);
   }
   build() {
+    return meshOf([this.pack()]);
+  }
+  /* the finished shape as plain numbers, so that several can be joined into one mesh later */
+  pack() {
     const n = this.v.length / 10,
       buf = new ArrayBuffer(n * 28),
       f = new Float32Array(buf),
@@ -476,37 +484,58 @@ class Geo {
       for (let k = 0; k < 3; k++) u[i * 28 + 24 + k] = clamp(this.v[o + 6 + k], 0, 1) * 255;
       u[i * 28 + 27] = this.v[o + 9] * 40;
     }
-    const vb = gl.createBuffer(),
-      ib = gl.createBuffer(),
-      vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-    gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 24);
-    const big = n > 65535,
-      ix = big ? new Uint32Array(this.i) : new Uint16Array(this.i);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
-    gl.bindVertexArray(null);
-    return {
-      vao,
-      vb,
-      ib,
-      n: ix.length,
-      t: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
-      tris: ix.length / 3,
-      free() {
-        gl.deleteBuffer(vb);
-        gl.deleteBuffer(ib);
-        gl.deleteVertexArray(vao);
-      },
-    };
+    return { b: u, i: Uint32Array.from(this.i), n };
   }
+}
+/* one mesh out of any number of shapes */
+function meshOf(P) {
+  let n = 0,
+    m = 0;
+  for (const p of P) {
+    n += p.n;
+    m += p.i.length;
+  }
+  const big = n > 65535,
+    one = P.length === 1,
+    buf = one ? P[0].b : new Uint8Array(n * 28),
+    ix = big ? new Uint32Array(m) : new Uint16Array(m);
+  let a = 0,
+    e = 0;
+  for (const p of P) {
+    if (!one) buf.set(p.b, a * 28);
+    const I = p.i;
+    for (let k = 0; k < I.length; k++) ix[e + k] = I[k] + a;
+    a += p.n;
+    e += I.length;
+  }
+  const vb = gl.createBuffer(),
+    ib = gl.createBuffer(),
+    vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+  gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 28, 24);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {
+    vao,
+    vb,
+    ib,
+    n: ix.length,
+    t: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+    tris: ix.length / 3,
+    free() {
+      gl.deleteBuffer(vb);
+      gl.deleteBuffer(ib);
+      gl.deleteVertexArray(vao);
+    },
+  };
 }
 const ICO = [];
 function icoSphere(d) {

@@ -21,6 +21,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Windmane" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <!-- js/app.js looks at this: did one of the scripts not come, or not run? -->
+    <script>
+      addEventListener(
+        "error",
+        (event) => {
+          if ((event.target.src || event.filename || "").startsWith(location.origin)) window.scriptTrouble = true;
+        },
+        true,
+      );
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <!-- lettering and styles -->
@@ -31,6 +41,7 @@
     <link rel="stylesheet" href="css/title.css" />
     <link rel="stylesheet" href="css/hud.css" />
     <link rel="stylesheet" href="css/photo.css" />
+    <link rel="stylesheet" href="css/plan.css" />
     <link rel="stylesheet" href="css/menu.css" />
   </head>
   <body>
@@ -68,7 +79,14 @@
         <div id="mTag0" class="tag" hidden></div>
         <div id="mTag1" class="tag" hidden></div>
         <div id="mTag2" class="tag" hidden></div>
-        <div id="mQuest" hidden>
+        <div id="mTag3" class="tag" hidden></div>
+        <div id="mTag4" class="tag" hidden></div>
+        <div id="mSay0" class="say" hidden><p></p></div>
+        <div id="mSay1" class="say" hidden><p></p></div>
+        <div id="mMark" class="pin mine" hidden>
+          <div><i></i><span></span></div>
+        </div>
+        <div id="mQuest" class="pin" hidden>
           <div><i></i><span></span></div>
         </div>
         <div id="mCtx" hidden></div>
@@ -92,6 +110,11 @@
                 stroke-width="2.100"
               />
               <circle cx="12" cy="13" r="3.600" fill="none" stroke="currentColor" stroke-width="2.100" />
+            </svg></button
+          ><button id="bYard" aria-label="Lay out your land" hidden>
+            <svg viewBox="0 0 24 24" width="24" height="24">
+              <path d="M5 20.500V7.500l2-3 2 3v13zM15 20.500V7.500l2-3 2 3v13z" fill="currentColor" />
+              <path d="M2 11h20M2 16h20" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" />
             </svg>
           </button>
         </div>
@@ -203,6 +226,67 @@
         <div class="row"><button class="b" data-do="psave">Save picture</button><button class="b ghost" data-do="pback">Take another</button></div>
       </div>
     </div>
+    <div id="plan" hidden>
+      <button id="plDone" class="b" data-do="plx">Done</button>
+      <div id="plInfo" role="status"></div>
+      <button id="plUndo" data-do="plundo" aria-label="Undo">
+        <svg viewBox="0 0 24 24" width="25" height="25">
+          <path
+            d="M8.500 5L4 9.500 8.500 14M4.500 9.500H15a5 5 0 0 1 0 10h-4"
+            stroke="currentColor"
+            stroke-width="2.600"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+      <div id="plTabs" class="chs"></div>
+      <div id="plRow"></div>
+      <div id="plBtns">
+        <button id="plDel" aria-label="Edit a piece you have placed">
+          <span
+            ><svg viewBox="0 0 24 24" width="25" height="25">
+              <path
+                d="M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500zM13.500 7l3.500 3.500"
+                stroke="currentColor"
+                stroke-width="2.500"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              /></svg></span
+          ><small>Edit</small></button
+        ><button id="plTint" hidden></button><button id="plTurn" hidden></button><button id="plGo"></button>
+      </div>
+    </div>
+    <div id="keep" role="dialog" aria-label="Load a backup" hidden>
+      <div>
+        <h2>Load a backup</h2>
+        <div id="kpAsk">
+          <p>Choose the backup file you saved, or paste a backup code.</p>
+          <div class="row">
+            <label class="b pickf">Choose a file<input id="kpF" type="file" accept=".txt,text/plain" aria-label="Choose a backup file" /></label>
+          </div>
+          <textarea
+            id="kpC"
+            rows="3"
+            placeholder="Paste a backup code"
+            aria-label="Backup code"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+          ></textarea>
+          <div class="row"><button class="b" id="kpGo" data-do="kpgo" disabled>Read the code</button><button class="b ghost" data-do="kpx">Cancel</button></div>
+        </div>
+        <div id="kpShow" hidden>
+          <p id="kpWhat"></p>
+          <p id="kpMine"></p>
+          <div class="row"><button class="b" data-do="kpuse">Use this homestead</button><button class="b ghost" data-do="kpx">Cancel</button></div>
+        </div>
+        <p id="kpSay" role="status"></p>
+      </div>
+    </div>
     <div id="stick"><i></i></div>
     <div id="region"></div>
     <div id="flash"></div>
@@ -233,14 +317,22 @@
     <script src="js/world/models.js"></script>
     <script src="js/world/flora.js"></script>
     <script src="js/world/bridges.js"></script>
+    <script src="js/world/yard.js"></script>
     <script src="js/game/data.js"></script>
     <script src="js/core/render.js"></script>
     <script src="js/sound/audio.js"></script>
     <script src="js/sound/foley.js"></script>
     <script src="js/game/game.js"></script>
+    <script src="js/game/quests.js"></script>
+    <script src="js/ui/plan.js"></script>
+    <script src="js/game/timber.js"></script>
     <script src="js/game/life.js"></script>
+    <script src="js/game/trove.js"></script>
+    <script src="js/game/folk.js"></script>
+    <script src="js/world/port.js"></script>
     <script src="js/animals/wild.js"></script>
     <script src="js/ui/album.js"></script>
+    <script src="js/ui/keep.js"></script>
     <script src="js/ui/ui.js"></script>
     <script src="js/app.js"></script>
   </body>

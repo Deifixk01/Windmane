@@ -10,7 +10,8 @@ function buildPerson(c) {
       [-0.5, -0.02, -0.3],
       [0.5, 1.85, 0.3],
     ];
-  const S = (pr, col, cell = 0.026, b = box) => s.sdf(pr, b[0], b[1], cell, 0, H3(col));
+  const Q_ = c.q || 1,
+    S = (pr, col, cell = 0.026, b = box) => s.sdf(pr, b[0], b[1], cell * Q_, 0, H3(col)); // q: above 1 is quicker to build and a little coarser
   S(
     [
       { a: [0, 0.93, 0], b: [0, 0.88, 0], r0: 0.125, r1: 0.13, sx: 1.18, bone: 0, k: 0.05 },
@@ -482,16 +483,19 @@ function workPose(a) {
     up = sstep(a.at, a.at + 0.34, q),
     dn = sstep(0, a.at - 0.06, q);
   switch (a.k) {
+    /* the lower the cut, the deeper the bend. h: how high above the feet the blade has to land */
     case 'axe': {
-      const f = lerp(2.0, -0.12, s),
-        e = lerp(0.7, -0.04, s);
+      const h = clamp(a.h || 1, 0.42, 1.12),
+        lo = sstep(1.0, 0.5, h),
+        f = lerp(2.0, -0.12, s),
+        e = lerp(0.7, lerp(-0.04, -0.2, lo), s);
       return {
-        drop: 0.07,
-        lean: lerp(0.02, 0.26, s),
+        drop: lerp(0.07, lerp(0.07, 0.27, lo), s),
+        lean: lerp(0.02, lerp(0.26, 0.58, lo), s),
         twist: lerp(-0.8, 0.34, s),
         dir: [-Math.sin(f) * Math.cos(e), Math.sin(e), Math.cos(f) * Math.cos(e)],
         edge: [Math.cos(f), 0, Math.sin(f)],
-        grip: mixV([-0.2, 1.24, 0.06], [0.03, 1.02, 0.38], s),
+        grip: mixV([-0.2, 1.24, 0.06], [0.03, h + lerp(0.02, 0.1, lo), 0.38], s),
         gy: 0.26,
         hold: [0.44, 0.08],
       };
@@ -573,8 +577,9 @@ function posePerson(p, out = PBM) {
     w = sstep(0.05, 0.5, p.v),
     T = p.t,
     k = A.sneak,
-    sit = p.bench ? 0 : A.ride,
-    on = p.bench ? null : p.on,
+    seat = p.bench || p.sit,
+    sit = seat ? 0 : A.ride,
+    on = seat ? null : p.on,
     base = p.mount || M4.chain(M4.t(p.x, p.y, p.z), M4.ry(p.yaw));
   const act = p.act,
     wp = act ? workPose(act) : null,
@@ -586,7 +591,7 @@ function posePerson(p, out = PBM) {
     gal = sstep(2.1, 3, gg),
     post = (trot * 0.06 * Math.max(0, Math.sin(TAU * (on ? on.ph : 0) + 0.6)) + gal * 0.055) * sit;
   const bob = Math.abs(c) * 0.035 * w * (1 - sit),
-    hy = 0.92 + (p.bench ? 0 : bob) - k * 0.24 + post - (wp ? wp.drop * aw : 0) + Math.sin(T * 1.8) * 0.004,
+    hy = 0.92 + (seat ? 0 : bob) - k * 0.24 + post - (wp ? wp.drop * aw : 0) + Math.sin(T * 1.8) * 0.004,
     lean = lerp(r * 0.2 * w + k * 0.55 + A.lean, wp ? wp.lean : 0, aw);
   const hips = M4.joint(
     0,
@@ -689,9 +694,9 @@ function posePerson(p, out = PBM) {
       pole = [m * 0.5, -0.8, -0.45];
       if (sit > 0.5) HORSE.hang(on, base, 1, m, !L && (A.reach > 0.02 || act) ? [-0.03, 1.05, 0.33] : mixV(at4(F0, HAN(m)), tgt, tw));
     }
-    if (p.bench) {
-      tgt = [m * 0.1, 1.12, 0.33 + Math.sin(T * 6) * 0.012 * r];
-      tw = 1;
+    if (seat) {
+      tgt = p.bench && !p.seat0 ? [m * 0.1, 1.12, 0.33 + Math.sin(T * 6) * 0.012 * r] : [m * 0.13, 0.985, 0.3 + 0.01 * Math.sin(T * 1.3)];
+      tw = L && A.arm > 0.02 ? 1 - A.arm : 1;
       pole = [m * 0.6, -0.75, -0.4];
     }
     if (p.carry && !L && !act) {
@@ -735,8 +740,8 @@ function posePerson(p, out = PBM) {
     const Q0 = M4.mul(hips, M4.joint(...HIPJ(m), M4.rx(th))),
       K0 = M4.mul(Q0, M4.joint(...KNEE(m), M4.rx(kn))),
       H0 = at4(hips, HIPJ(m));
-    if (p.bench) {
-      const an = [m * 0.15, 0.5, 0.5],
+    if (seat) {
+      const an = [m * 0.15, p.sit ? 0.8 - p.sit + 0.09 : 0.5, p.sit ? 0.44 : 0.5],
         [K, An] = bend2(H0, an, 0.39, 0.391, [m * 0.25, 0.8, 0.6]);
       set(j, aim(HIPJ(m), KNEE(m), [0, 0, 1], H0, K, [m * 0.2, 1, 0.2]));
       set(j + 1, aim(KNEE(m), ANK(m), [0, 0, 1], K, An, [m * 0.1, 0.2, 1]));
@@ -932,7 +937,7 @@ function buildTools() {
   });
 }
 
-/* the wagon: bone 0 body, 1 wheels, 2-7 the crates. Origin on the ground under the axle, shafts forward */
+/* the wagon: bone 0 body, 1 wheels. Origin on the ground under the axle, shafts forward */
 let CART = null;
 function buildCart() {
   const s = new Skin(),
@@ -1026,41 +1031,234 @@ function buildCart() {
       [0, 0, 1],
     );
   }
-  for (let i = 0; i < 6; i++) {
-    const x = i % 2 ? 0.35 : -0.35,
-      z = -0.92 + (i >> 1) * 0.54,
-      W1 = [[2 + i, 1]],
-      col = i % 3 === 1 ? [0.8, 0.62, 0.4] : pale;
-    if (i === 3 || i === 4) {
+  CART = s.build();
+}
+
+/* what lies on it: bones 2-7, one for each piece, so that they can hop and be taken off one by one. A bell, a lens and a hood are all of a piece */
+const LOADS = {},
+  WHOLE = ['bell', 'lens'];
+function buildLoads() {
+  const pale = [0.7, 0.5, 0.33],
+    tim = [0.55, 0.37, 0.24],
+    iron = [0.36, 0.37, 0.42],
+    rope = [0.86, 0.74, 0.52],
+    six = (f) => {
+      const s = new Skin();
+      for (let i = 0; i < 6; i++) f(s, i % 2 ? 0.35 : -0.35, -0.92 + (i >> 1) * 0.54, [[2 + i, 1]], i);
+      return s.build();
+    },
+    box = (s, x, y, z, w, h, d, col, W) => s.box([x - w / 2, y, z - d / 2], [x + w / 2, y + h, z + d / 2], W, col),
+    one = (f) => {
+      const s = new Skin();
+      f(s, [[2, 1]]);
+      return s.build();
+    };
+  const keg = (s, x, z, W, col) => {
+    s.tube(
+      [
+        [0, 0.2],
+        [0.14, 0.24],
+        [0.35, 0.252],
+        [0.56, 0.24],
+        [0.7, 0.2],
+      ].map(([y, r]) => ({ c: [x, 0.91 + y, z], r: [r, r], w: W })),
+      11,
+      0,
+      col,
+    );
+    for (const y of [0.13, 0.53])
       s.tube(
         [
-          [0, 0.2],
-          [0.14, 0.24],
-          [0.35, 0.252],
-          [0.56, 0.24],
-          [0.7, 0.2],
-        ].map(([y, r]) => ({ c: [x, 0.91 + y, z], r: [r, r], w: W1 })),
+          { c: [x, 0.91 + y, z], r: [0.243, 0.243], w: W },
+          { c: [x, 0.95 + y, z], r: [0.246, 0.246], w: W },
+        ],
         11,
         0,
-        col,
+        iron,
       );
-      for (const y of [0.13, 0.53])
-        s.tube(
-          [
-            { c: [x, 0.91 + y, z], r: [0.243, 0.243], w: W1 },
-            { c: [x, 0.95 + y, z], r: [0.246, 0.246], w: W1 },
-          ],
-          11,
-          0,
-          iron,
-        );
-    } else {
-      const ch = 0.58 + (i % 2) * 0.1;
-      box(x, 0.91, z, 0.54, ch, 0.46, col, W1);
-      for (const q of [0.08, ch - 0.15]) box(x, 0.91 + q, z, 0.57, 0.06, 0.49, tim, W1);
+  };
+  LOADS.crate = six((s, x, z, W, i) => {
+    const col = i % 3 === 1 ? [0.8, 0.62, 0.4] : pale;
+    if (i === 3 || i === 4) return keg(s, x, z, W, col);
+    const ch = 0.58 + (i % 2) * 0.1;
+    box(s, x, 0.91, z, 0.54, ch, 0.46, col, W);
+    for (const q of [0.08, ch - 0.15]) box(s, x, 0.91 + q, z, 0.57, 0.06, 0.49, tim, W);
+  });
+  LOADS.barrel = six((s, x, z, W, i) => keg(s, x, z, W, i % 2 ? [0.72, 0.48, 0.3] : [0.64, 0.42, 0.27]));
+  LOADS.sack = six((s, x, z, W, i) => {
+    s.ball([x, 1.17, z], [0.29, 0.3, 0.25], W, 0, i % 2 ? [0.88, 0.8, 0.62] : [0.8, 0.72, 0.54], 2);
+    s.tube(
+      [
+        { c: [x, 1.42, z], r: [0.06, 0.06], w: W },
+        { c: [x, 1.56, z], r: [0.12, 0.12], w: W },
+      ],
+      7,
+      0,
+      [0.86, 0.78, 0.6],
+    );
+    s.tube(
+      [
+        { c: [x, 1.42, z], r: [0.075, 0.075], w: W },
+        { c: [x, 1.45, z], r: [0.075, 0.075], w: W },
+      ],
+      7,
+      0,
+      [0.62, 0.34, 0.24],
+    );
+  });
+  LOADS.hay = six((s, x, z, W, i) => {
+    const y = i < 4 ? 0.91 : 1.44,
+      X = i < 4 ? x : x * 0.9,
+      Z = i < 4 ? -0.86 + (i >> 1) * 0.8 : -0.48;
+    box(s, X, y, Z, 0.66, 0.52, 0.74, i % 2 ? [0.9, 0.76, 0.4] : [0.86, 0.71, 0.36], W);
+    for (const q of [-0.18, 0.18]) box(s, X, y - 0.01, Z + q, 0.68, 0.54, 0.05, [0.62, 0.46, 0.24], W);
+  });
+  LOADS.ice = six((s, x, z, W, i) => {
+    box(s, x, 0.93, z, 0.56, 0.5, 0.44, i % 2 ? [0.8, 0.93, 0.98] : [0.72, 0.89, 0.97], W);
+    box(s, x - 0.1, 1.425, z + 0.06, 0.22, 0.012, 0.1, [0.97, 1, 1], W);
+    box(s, x, 0.905, z, 0.64, 0.05, 0.52, [0.86, 0.74, 0.44], W);
+  });
+  LOADS.log = six((s, x, z, W, i) => {
+    const X = -0.55 + (i % 3) * 0.55,
+      Y = i < 3 ? 1.02 : 1.24;
+    for (const [a, b] of [
+      [-0.12, 0],
+      [0.12, 0.02],
+      [0, 0.19],
+    ])
+      s.tube(
+        [
+          { c: [X + a, Y + b, -1.36], r: [0.1, 0.1], w: W },
+          { c: [X + a, Y + b, 0.42], r: [0.09, 0.09], w: W },
+        ],
+        7,
+        0,
+        i % 2 ? [0.62, 0.44, 0.28] : [0.7, 0.51, 0.34],
+      );
+  });
+  LOADS.lens = one((s, W) => {
+    const g = [0.66, 0.88, 0.94],
+      b = [0.86, 0.66, 0.3];
+    for (const x of [-0.62, 0.62]) for (const z of [-1.05, 0.15]) box(s, x, 0.91, z, 0.09, 1.55, 0.09, pale, W);
+    for (const y of [0.96, 2.36]) {
+      for (const x of [-0.62, 0.62]) box(s, x, y, -0.45, 0.08, 0.08, 1.24, pale, W);
+      for (const z of [-1.05, 0.15]) box(s, 0, y, z, 1.26, 0.08, 0.08, pale, W);
     }
-  }
-  CART = s.build();
+    for (let i = 0; i < 9; i++) {
+      const u = (i / 8) * 2 - 1,
+        r = 0.5 * Math.sqrt(Math.max(0.05, 1 - (u * 0.86) ** 2)),
+        y = 1.68 + u * 0.56;
+      s.tube(
+        [
+          { c: [0, y - 0.058, -0.45], r: [r, r], w: W },
+          { c: [0, y, -0.45], r: [r + 0.045, r + 0.045], w: W },
+          { c: [0, y + 0.058, -0.45], r: [r, r], w: W },
+        ],
+        16,
+        0,
+        i % 2 ? g : [0.8, 0.96, 1],
+      );
+    }
+    for (const y of [1.06, 2.3])
+      s.tube(
+        [
+          { c: [0, y - 0.03, -0.45], r: [0.36, 0.36], w: W },
+          { c: [0, y + 0.03, -0.45], r: [0.36, 0.36], w: W },
+        ],
+        14,
+        0,
+        b,
+      );
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      s.ball([Math.cos(a) * 0.5, 0.98, -0.45 + Math.sin(a) * 0.46], [0.17, 0.1, 0.17], W, 0, [0.9, 0.78, 0.44], 1);
+    }
+  });
+  LOADS.bell = one((s, W) => {
+    const b = [0.8, 0.58, 0.26];
+    s.tube(
+      [
+        [1.92, 0.1],
+        [1.86, 0.24],
+        [1.74, 0.3],
+        [1.48, 0.35],
+        [1.24, 0.43],
+        [1.06, 0.56],
+        [0.98, 0.6],
+      ].map(([y, r]) => ({ c: [0, y, -0.42], r: [r, r], w: W })),
+      18,
+      0,
+      b,
+    );
+    s.tube(
+      [
+        [1.12, 0.53],
+        [1.09, 0.555],
+      ].map(([y, r]) => ({ c: [0, y, -0.42], r: [r + 0.01, r + 0.01], w: W })),
+      18,
+      0,
+      [0.62, 0.43, 0.18],
+    );
+    box(s, 0, 1.9, -0.42, 0.16, 0.16, 0.1, [0.62, 0.43, 0.18], W);
+    for (const m of [-1, 1])
+      s.tube(
+        [
+          { c: [0, 1.96, -0.42], r: [0.018, 0.018], w: W },
+          { c: [m * 0.72, 1.06, -0.42], r: [0.018, 0.018], w: W },
+        ],
+        5,
+        0,
+        rope,
+      );
+    for (const z of [-0.92, 0.08]) box(s, 0, 0.91, z, 1.2, 0.12, 0.12, tim, W);
+  });
+  /* a pedlar's hood: striped canvas on hoops, with pans hung along the side */
+  LOADS.hood = one((s, W0) => {
+    const W = [[0, 1]],
+      n = 9,
+      m = 6,
+      at = (i, j, r = 0) => {
+        const a = (i / n) * Math.PI;
+        return [Math.cos(a) * (0.8 + r), 1.3 + Math.sin(a) * (0.98 + r), -1.34 + (j / m) * 1.72];
+      };
+    for (let j = 0; j < m; j++) {
+      const c = j % 2 ? [0.96, 0.9, 0.78] : [0.74, 0.34, 0.28];
+      for (let i = 0; i < n; i++) {
+        const o = s.v.length,
+          a = ((i + 0.5) / n) * Math.PI,
+          N = [Math.cos(a), Math.sin(a), 0];
+        for (const k of [1, -1]) {
+          const b = s.v.length;
+          for (const [u, v] of [
+            [i, j],
+            [i + 1, j],
+            [i + 1, j + 1],
+            [i, j + 1],
+          ])
+            s.vert(
+              at(u, v, k > 0 ? 0 : -0.02),
+              N.map((q) => q * k),
+              W,
+              0,
+              c,
+            );
+          k > 0 ? s.i.push(b, b + 2, b + 1, b, b + 3, b + 2) : s.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        }
+      }
+    }
+    for (const z of [-1.0, -0.55, -0.1]) {
+      s.ball([0.88, 1.12, z], [0.03, 0.13, 0.13], W, 0, [0.72, 0.52, 0.3], 1);
+      s.tube(
+        [
+          { c: [0.87, 1.25, z], r: [0.014, 0.014], w: W },
+          { c: [0.87, 1.4, z], r: [0.014, 0.014], w: W },
+        ],
+        5,
+        0,
+        iron,
+      );
+    }
+  });
 }
 
 /* ---------- plants, rocks, props ---------- */
@@ -1150,12 +1348,6 @@ function buildProps() {
         q = 0.82 - Math.max(0, y - 0.5) * 0.7;
       g.box(Math.cos(a) * q, y, Math.sin(a) * q, 0.2, 0.2, 0.2, [0.93, 0.72, 0.42], 0, 0.4);
     }
-  });
-  MESH.dead = mk((g) => {
-    g.cyl([0, -0.3, 0], [0.15, 1.8, 0], 0.24, 0.15, 6, [0.62, 0.52, 0.44], 0, false);
-    g.cyl([0.15, 1.8, 0], [-0.2, 3.6, 0.1], 0.15, 0.03, 5, [0.62, 0.52, 0.44], 0, false);
-    g.cyl([0.1, 1.4, 0], [1.1, 2.6, 0.3], 0.09, 0.02, 4, [0.62, 0.52, 0.44], 0, false);
-    g.cyl([0.05, 2.2, 0], [-0.9, 3.0, -0.4], 0.08, 0.02, 4, [0.62, 0.52, 0.44], 0, false);
   });
   MESH.spire = mk((g) => {
     const r = rng(6);

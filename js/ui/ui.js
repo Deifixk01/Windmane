@@ -25,6 +25,7 @@ const ICON = {
   poppy: flowerI('#e2503c'),
   frostbloom: flowerI('#dfeafa'),
   bits: '<circle cx="12" cy="12" r="8.500" fill="#e8b23c"/><circle cx="12" cy="12" r="6" fill="#ffd970"/><path d="M9 15V9.800a3 3 0 0 1 6 0V15" stroke="#b07a1c" stroke-width="2" fill="none"/>',
+  posy: '<circle cx="8" cy="8.500" r="4.600" fill="#7b93f2"/><circle cx="16.500" cy="9.500" r="4.600" fill="#f5b22e"/><circle cx="11.500" cy="16" r="4.600" fill="#e2503c"/><g fill="#ffe9a8"><circle cx="8" cy="8.500" r="1.500"/><circle cx="16.500" cy="9.500" r="1.500"/><circle cx="11.500" cy="16" r="1.500"/></g>',
   lasso:
     '<ellipse cx="13" cy="8" rx="7.500" ry="4.200" stroke="currentColor" stroke-width="2.200" fill="none"/><path d="M6 9.500c-1.500 4 3 4.500 5 6.500 1.300 1.300 0 3.500-3 5" stroke="currentColor" stroke-width="2.200" fill="none" stroke-linecap="round"/><circle cx="6.200" cy="9.300" r="1.700" fill="currentColor"/>',
   brush:
@@ -38,6 +39,11 @@ const ICON = {
   leave:
     '<path d="M10 4H5v16h5M9 12h11M16 7.500l4.500 4.500-4.500 4.500" stroke="currentColor" stroke-width="2.400" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   shoe: '<path d="M7 20V11a5 5 0 0 1 10 0v9" stroke="#ffd257" stroke-width="4" fill="none"/>',
+  bell: '<path d="M12 3.500c4 0 5.500 3.200 5.800 7 .3 3.600 1 4.700 2.200 6.500H4c1.200-1.800 1.900-2.900 2.200-6.500.3-3.800 1.800-7 5.800-7z" fill="#ffd257"/><circle cx="12" cy="19" r="2.300" fill="#c98b2c"/>',
+  plume:
+    '<path d="M5 20.500C7 12 11 5.500 19.500 3c.6 7.500-4 13-11.500 14z" fill="#ffd257"/><path d="M4 21.500C8 15 12 10 17 6" stroke="#c98b2c" stroke-width="1.600" fill="none"/>',
+  bottle:
+    '<path d="M10 2.500h4v5c2.300 1 3 2.600 3 5V20a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 7 20v-7.500c0-2.400.7-4 3-5z" fill="#6fb59a"/><path d="M9.300 13h5.400v6H9.300z" fill="#fff3d6"/><path d="M10 2.500h4v2.400h-4z" fill="#b98a5a"/>',
   recipe:
     '<path d="M6 4h11v14a2.500 2.500 0 0 0 2.500 2.500H8.500A2.500 2.500 0 0 1 6 18z" fill="#f3e2b8"/><path d="M8.500 8h6M8.500 11h6M8.500 14h4" stroke="#a8804e" stroke-width="1.400"/>',
   hand: '<path d="M8 21c-2-2-4.500-5.500-5-7.500 1.300-.9 2.600 0 4 1.700V6.200a1.400 1.400 0 0 1 2.800 0V4.400a1.400 1.400 0 0 1 2.800 0v1.300a1.400 1.400 0 0 1 2.800 0v1.900a1.400 1.400 0 0 1 2.800 0V15c0 3.500-1.500 5-2.500 6z" fill="currentColor"/>',
@@ -46,6 +52,13 @@ const ICON = {
   sneak:
     '<path d="M3 13c4-5.500 14-5.500 18 0-4 5.500-14 5.500-18 0z" stroke="currentColor" stroke-width="2.200" fill="none"/><circle cx="12" cy="13" r="2.600" fill="currentColor"/><path d="M5 5l14 3" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
   down: '<path d="M12 4v12M6.500 11l5.500 5.500 5.500-5.500M5 20.500h14" stroke="currentColor" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  fence:
+    '<path d="M5 20.500V7.500l2-3 2 3v13zM15 20.500V7.500l2-3 2 3v13z" fill="currentColor"/><path d="M2 11h20M2 16h20" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
+  turn: '<path d="M19 12.500a7 7 0 1 1-2.200-5.100" stroke="currentColor" stroke-width="2.600" fill="none" stroke-linecap="round"/><path d="M20.500 3v6.200h-6.200z" fill="currentColor"/>',
+  undo: '<path d="M8.500 5L4 9.500 8.500 14M4.500 9.500H15a5 5 0 0 1 0 10h-4" stroke="currentColor" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  check:
+    '<path d="M5 12.500l5 5 9.500-11" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+  lift: '<path d="M12 14V4M7.500 8L12 3.500 16.500 8M4 15v5h16v-5" stroke="currentColor" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
   whistle:
     '<circle cx="9" cy="14" r="5.500" fill="currentColor"/><path d="M9 8.500h12v4.500h-7z" fill="currentColor"/><path d="M8 5.500l-1-2.500M12 5.500l1-2.500" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
@@ -168,7 +181,7 @@ const UI = {
     if (!this.bT) this.nextBanner();
   },
   nextBanner() {
-    if (this.isOpen || W.tame || W.train || W.tug || W.care || W.ph) {
+    if (this.isOpen || W.tame || W.train || W.tug || W.care || W.ph || W.plan) {
       this.bT = setTimeout(() => this.nextBanner(), 400);
       return;
     }
@@ -334,6 +347,111 @@ const UI = {
         .join('');
   },
 
+  /* laying out your land */
+  planUI() {
+    const q = W.plan;
+    if (!q) return;
+    $('plTabs').innerHTML = SHELF.map(([k, n]) => `<button data-do="plg:${k}" class="${k === q.g ? 'on' : ''}">${n}</button>`).join('');
+    this.planRow(true);
+    this.planTick();
+    const on = $('plTabs').querySelector('.on');
+    if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  },
+  planRow(see) {
+    const q = W.plan,
+      R_ = $('plRow'),
+      x = R_.scrollLeft;
+    R_.innerHTML = Object.keys(PIECE)
+      .filter((k) => PIECE[k].g === q.g)
+      .map((k) => {
+        const v = choices(k) ? q.v[k] || 0 : 0;
+        return `<button class="pc ${k === q.k && !q.del ? 'on' : ''}" data-do="plk:${k}"><img src="${piecePic(k, v)}" alt="" width="88" height="59"><b>${PIECE[k].n}</b><span>${((
+          c,
+        ) => {
+          const F = Object.keys(c).filter((m) => DYES.includes(m)),
+            few = F.length > 1;
+          return (
+            Object.entries(c)
+              .filter(([m]) => !few || !F.includes(m))
+              .map(([m, n]) => `<i class="${(G.inv[m] || 0) < n ? 'short' : ''}">${ic(m, 16)}${n}</i>`)
+              .join('') +
+            (few
+              ? `<i class="${F.some((m) => (G.inv[m] || 0) < c[m]) ? 'short' : ''}">${ic('posy', 16)}${F.reduce((a, m) => a + c[m], 0)}</i>`
+              : '')
+          );
+        })(costOf(k, v))}</span></button>`;
+      })
+      .join('');
+    R_.scrollLeft = x;
+    const on = see && R_.querySelector('.on');
+    if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  },
+  planDirty() {
+    if (!W.plan) return;
+    planThink();
+    this.planRow();
+    this.planTick();
+  },
+  planNo() {
+    const e = $('plInfo');
+    e.classList.remove('no');
+    void e.offsetWidth;
+    e.classList.add('no');
+  },
+  planTick() {
+    const q = W.plan;
+    if (!q) return;
+    const p = PIECE[q.k],
+      C_ = !q.del && choices(q.k),
+      run = p.run && !q.del,
+      n = q.list.length,
+      set = (e, h) => {
+        if (e._s !== h) e.innerHTML = e._s = h;
+      },
+      go = q.del ? 'Take up' : run && !q.a ? 'Start' : run && n > 1 ? `Place ${n}` : 'Place';
+    const B = $('plGo');
+    set(B, `<b>${go}</b>`);
+    B.classList.toggle('off', !q.ok);
+    B.classList.toggle('del', !!q.del);
+    $('plDel').classList.toggle('on', !!q.del);
+    $('plUndo').disabled = !q.undo.length;
+    $('plTurn').hidden = q.del ? !q.hit : run && !q.a;
+    set($('plTurn'), run ? `<span>${ic('check', 26)}</span><small>End line</small>` : `<span>${ic('turn', 26)}</span><small>Turn</small>`);
+    $('plTint').hidden = !C_;
+    if (C_) {
+      const v = planV(q),
+        c =
+          p.g === 'bed'
+            ? { bluebell: '#7b93f2', marigold: '#f5b22e', poppy: '#e2503c', frostbloom: '#eef3fa' }[POSY[v][1][0]]
+            : p.g === 'jump'
+              ? '#' +
+                PAINT[v][1]
+                  .map((t) =>
+                    Math.round(t * 255)
+                      .toString(16)
+                      .padStart(2, '0'),
+                  )
+                  .join('')
+              : v
+                ? '#f58f88'
+                : '#ffdf90';
+      set(
+        $('plTint'),
+        `<span><u style="background:${(p.g === 'bed' && !v) || (q.k === 'string' && v) ? 'conic-gradient(#7b93f2 0 33%,#f5b22e 0 66%,#e2503c 0)' : c}"></u></span><small>${C_[v]}</small>`,
+      );
+    }
+    const cost = Object.entries(q.del ? (q.hit ? costOf(q.hit.k, q.hit.v) : {}) : q.cost)
+      .filter(([, m]) => m)
+      .map(([k, m]) => (q.del || m < 0 ? `<i>${ic(k, 18)}+${Math.abs(m)}</i>` : `<i>${ic(k, 18)}${m}<em>of ${G.inv[k] || 0}</em></i>`))
+      .join('');
+    set(
+      $('plInfo'),
+      q.del
+        ? `<b>${q.hit ? PIECE[q.hit.k].n : 'Edit'}</b><span class="${q.hit && q.say ? 'why' : ''}">${!q.hit ? 'Pick a piece you have placed' : q.say ? esc(q.say) : 'Take up: ' + cost}</span>`
+        : `<b>${p.n}</b><span class="${q.why ? 'why' : ''}">${q.why ? esc(q.why) : (q.note ? esc(q.note) + '. ' : '') + cost}</span>`,
+    );
+  },
+
   /* taming, training, racing overlays */
   mute(on) {
     $('notes').classList.toggle('off', on);
@@ -377,6 +495,87 @@ const UI = {
     this.dirty = 1;
   },
 
+  /* what stands on the screen just now: buttons, cards, the clock. Looked up a few times a second */
+  solid() {
+    const n = this.n || 0;
+    if (this.box && this.boxN === n >> 2) return this.box;
+    this.boxN = n >> 2;
+    const L = [];
+    for (const e of document.querySelectorAll('#btns>button,#hcard,#quest,#mini,#clock,#mrow>button'))
+      if (!e.hidden) {
+        const r = e.getBoundingClientRect();
+        if (r.width > 4) L.push([r.left - 6, r.top - 4, r.right + 6, r.bottom + 12]);
+      }
+    this.note = [];
+    for (const e of document.querySelectorAll('#banner.on>*,#toasts>div:not(.out)')) {
+      const r = e.getBoundingClientRect();
+      if (r.width > 4) this.note.push([r.left - 4, r.top - 2, r.right + 4, r.bottom + 10]);
+    }
+    return (this.box = L);
+  },
+  /* the nearest free place for a marker and its label (m: half its width). It glides there, so it never jumps */
+  clearSpot(e, X, Y, m, tall = 44) {
+    const B =
+        tall === 44
+          ? this.solid()
+          : this.solid().concat(
+              this.note,
+              ['mQuest', 'mMark']
+                .filter((i) => !$(i).hidden && $(i)._at)
+                .map((i) => {
+                  const [x, y, q] = $(i)._at;
+                  return [x - q + 14, y - 48, x + q - 14, y + 8];
+                }),
+            ),
+      w2 = m - 16,
+      hit = (x, y) => B.some((b) => x + w2 > b[0] && x - w2 < b[2] && y > b[1] && y - tall < b[3]);
+    let dx = 0,
+      dy = 0;
+    if (hit(X, Y)) {
+      let bd = 1e9;
+      for (let a = 0; a <= 260; a += 13)
+        for (const [sx, sy] of [
+          [0, -1],
+          [0, 1],
+          [-1, 0],
+          [1, 0],
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ]) {
+          const x = X + sx * a,
+            y = Y + sy * a;
+          if (a * (sx && sy ? 1.3 : 1) < bd && x - m > SCR.l && x + m < SCR.w - SCR.r && y > 50 && y < SCR.h - 20 && !hit(x, y)) {
+            bd = a * (sx && sy ? 1.3 : 1);
+            dx = sx * a;
+            dy = sy * a;
+          }
+        }
+    }
+    const q = e._o || (e._o = [dx, dy]);
+    q[0] += (dx - q[0]) * 0.22;
+    q[1] += (dy - q[1]) * 0.22;
+    return [X + q[0], Y + q[1]];
+  },
+  /* a line over somebody's head. o: the person */
+  says: [null, null],
+  speak(o, name, text, secs) {
+    const S = this.says,
+      i =
+        S.findIndex((q) => q && q.o === o) >= 0
+          ? S.findIndex((q) => q && q.o === o)
+          : !S[0] || S[0].till < W.t
+            ? 0
+            : !S[1] || S[1].till < W.t
+              ? 1
+              : S[0].till < S[1].till
+                ? 0
+                : 1;
+    S[i] = { o, till: W.t + (secs || 2.4 + text.length * 0.055) };
+    $('mSay' + i).firstElementChild.innerHTML = (name ? `<b>${esc(name)}</b>` : '') + esc(text);
+  },
+
   /* per-frame bits: anything pinned to the world */
   frame() {
     if (W.mode === 'title' || !W.VP) return;
@@ -405,13 +604,35 @@ const UI = {
       }
       e.hidden = false;
       e.classList.toggle('edge', off);
-      const X = (x * 0.5 + 0.5) * w;
-      e.style.transform = `translate(${(clampIt ? clamp(X, SCR.l + Math.max(74, (t.l || '').length * 4.2 + 26), w - SCR.r - Math.max(74, (t.l || '').length * 4.2 + 26)) : X).toFixed(1)}px,${((0.5 - y * 0.5) * h).toFixed(1)}px)`;
+      let X = (x * 0.5 + 0.5) * w,
+        Y = (0.5 - y * 0.5) * h;
+      if (clampIt) {
+        const m = Math.max(74, (t.l || '').length * 4.2 + 26);
+        X = clamp(X, SCR.l + m, w - SCR.r - m);
+        [X, Y] = this.clearSpot(e, X, Y, m);
+        e._at = [X, Y, m];
+      } else if (t.say) {
+        const p = e.firstElementChild,
+          m = p.offsetWidth / 2 + 10;
+        X = clamp(X, SCR.l + m, w - SCR.r - m);
+        [X, Y] = this.clearSpot(e, X, Y, m + 10, p.offsetHeight + 8);
+      }
+      e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`;
     };
     const quiet = this.isOpen || this.talking || W.mode !== 'play';
     pin($('mQuest'), quiet ? null : this.qt, true);
+    pin($('mMark'), quiet ? null : this.mk, true);
     pin($('mCtx'), quiet || !W.ctx ? null : W.ctx, false);
-    (this.tags || []).forEach((t, i) => pin($('mTag' + i), quiet ? null : t, false));
+    (this.tags || [0, 0, 0, 0, 0]).forEach((t, i) => pin($('mTag' + i), quiet ? null : t, false));
+    this.says.forEach((q, i) => {
+      const on = q && W.t < q.till && !this.isOpen && !this.talking && !W.race && Math.hypot(q.o.x - G.p.x, q.o.z - G.p.z) < 34,
+        o = q && q.o;
+      pin(
+        $('mSay' + i),
+        on ? { x: o.x, y: o.on ? o.on.y + 2.75 * o.on.sc : o.bench ? o.y + 2.7 : o.y + (o.sit ? 1.6 : 2.0), z: o.z, say: 1 } : null,
+        false,
+      );
+    });
     if (W.tame) {
       const T = W.tame;
       $('tDot').style.left = 50 + T.x * 50 + '%';
@@ -451,6 +672,7 @@ const UI = {
   },
   /* ten times a second */
   tick() {
+    if (W.plan) return this.planTick();
     const p = G.p,
       e = W.ride,
       c = W.ctx,
@@ -484,6 +706,9 @@ const UI = {
     }
     A.classList.toggle('hot', !!(stray || W.mode === 'tame' || W.mode === 'tug' || (W.lasso && W.lasso.tgt) || (c && c.hot)));
     if (this.n % 5 === 0) {
+      const y = $('bYard'),
+        mine = !e && !W.race && W.mode === 'play' && onLand(p.x, p.z, 8);
+      if (y.hidden === mine) y.hidden = !mine;
       const th = W.mode === 'play' && trickHorse(),
         tb = $('bTrick'),
         on = !!th && !th.harn;
@@ -501,16 +726,23 @@ const UI = {
       }
       if (w.hidden !== !!sh) w.hidden = !!sh;
       w.classList.toggle('on', !!W.lasso);
-      if (G.haul && this.n % 10 === 0) this.dirty = 1;
+      if ((G.haul || (G.track && G.track[1] === ':')) && this.n % 10 === 0) this.dirty = 1;
       lookAround();
     }
     if (this.n % 2 === 0) {
       this.qt = questTarget();
       if (this.qt && this.qt.l === 'Wild herd' && Math.hypot(this.qt.x - p.x, this.qt.z - p.z) < 38) this.qt = null;
-      if (this.qt) {
-        const d = Math.round(Math.hypot(this.qt.x - p.x, this.qt.z - p.z));
-        $('mQuest').querySelector('span').textContent = `${this.qt.l}${d > 14 ? ' ' + d + ' m' : ''}`;
-      }
+      this.mk = G.mark && !W.race ? { x: G.mark[0], z: G.mark[1], y: hAt(...G.mark) + 2, l: 'Your marker' } : null;
+      for (const [t, id] of [
+        [this.qt, 'mQuest'],
+        [this.mk, 'mMark'],
+      ])
+        if (t) {
+          const d = Math.round(Math.hypot(t.x - p.x, t.z - p.z)),
+            s = `${t.l}${d > 14 ? ' ' + d + ' m' : ''}`,
+            e = $(id).querySelector('span');
+          if (e.textContent !== s) e.textContent = s;
+        }
       const T = [];
       if (!W.race) {
         for (const o of W.horses)
@@ -520,17 +752,20 @@ const UI = {
           }
         for (const n of W.people)
           if (n.npc && near(p, [n.x, n.z], 60)) {
-            const q = n.npc === 'maren' ? mainNext() : QUESTS.find((q) => q.at === n.npc && !G.qd.includes(q.id));
-            if (q && (!G.q[q.id] || goalsDone(q))) T.push({ d: 0, x: n.x, y: n.y + 2.25, z: n.z, npc: G.q[q.id] ? '?' : '!' });
+            const q = wants(n.npc),
+              d = Math.hypot(n.x - p.x, n.z - p.z);
+            if (q || d < 13)
+              T.push({ d: q ? 0 : d, x: n.x, y: n.y + (n.sit ? 1.75 : 2.15), z: n.z, npc: q, nm: d < 13 ? nameOf(n.npc) : '' });
           }
+        folkTags(T);
       }
       T.sort((a, b) => a.d - b.d);
-      this.tags = [T[0], T[1], T[2]];
+      this.tags = [0, 1, 2, 3, 4].map((i) => T[i]);
       this.tags.forEach((t, i) => {
         const m = $('mTag' + i);
         if (!t) return;
         let s;
-        if (t.npc) s = `<b class="npc">${t.npc}</b>`;
+        if (t.npc !== undefined) s = (t.npc ? `<b class="npc">${t.npc}</b>` : '') + (t.nm ? `<span>${esc(t.nm)}</span>` : '');
         else {
           const o = t.o,
             d = o.d,
@@ -564,8 +799,13 @@ const UI = {
       if (R_._s !== r) R_.innerHTML = R_._s = r;
     }
     $('hcard').hidden = !h;
-    if (W.race) $('raceG').textContent = `Gate ${Math.min(W.race.i, W.race.c.gates.length)} of ${W.race.c.gates.length}`;
-    if (W.race) {
+    if (W.race && W.race.c.line) {
+      const g = W.race.c.rival,
+        m = Math.round(Math.abs(g.gap || 0));
+      $('raceG').textContent = m < 2 ? 'Neck and neck' : g.gap > 0 ? `${g.name} is ${m} m ahead` : `You are ${m} m ahead`;
+      $('raceM').textContent = 'First to the flags';
+    } else if (W.race) $('raceG').textContent = `Gate ${Math.min(W.race.i, W.race.c.gates.length)} of ${W.race.c.gates.length}`;
+    if (W.race && !W.race.c.line) {
       const r = W.race,
         m =
           r.t < r.c.gold
@@ -585,28 +825,21 @@ const UI = {
   },
   hud() {
     const e = W.ride,
-      q = QM[G.track] && G.q[G.track] ? QM[G.track] : null,
-      n = mainNext();
-    let s;
-    if (q) {
-      const done = goalsDone(q);
+      t = followed(),
+      n = mainNext(),
+      more = tasks().length - (t && t.kind !== 'legend' ? 1 : 0),
+      plus = more > 0 ? `<em>+${more}</em>` : '';
+    let s = '';
+    if (t) {
+      const L = t.lines.filter((l) => !l.done).concat(t.lines.filter((l) => l.done));
       s =
-        `<b>${esc(q.n)}</b>` +
-        (done
-          ? `<span>Return to ${q.by}</span>`
-          : q.g
-              .map((g, i) => {
-                const [a, b] = goalN(q, i);
-                return `<span class="${a >= b ? 'done' : ''}">${esc(g.t)}${b > 1 ? ` ${Math.floor(a)}/${b}` : ''}</span>`;
-              })
-              .join(''));
-    } else if (n && !G.q[n.id]) s = `<b>${esc(n.n)}</b><span>Talk to Maren</span>`;
-    else s = '';
-    if (G.job) s += `<span>Courier: ${esc(STATIONS.find((s) => s.id === G.job.to).name)}</span>`;
-    if (G.haul) s += `<span>Wagon to ${esc(placeName(G.haul.to))}, ${Math.round(G.haul.cond * 100)}% sound</span>`;
+        `<b>${esc(t.title)}${plus}</b>` +
+        L.map((l) => `<span class="${l.done ? 'done' : ''}">${esc(l.t)}${l.b > 1 ? ` ${l.a}/${l.b}` : ''}</span>`).join('');
+    } else if (n && !G.q[n.id]) s = `<b>${esc(n.n)}${plus}</b><span>Talk to Maren</span>`;
+    else if (more > 0) s = `<b>Quests${plus}</b><span>Tap to choose one</span>`;
     const Q = $('quest');
     Q.hidden = !s;
-    Q.innerHTML = s;
+    if (Q._s !== s) Q.innerHTML = Q._s = s;
     const B_ = (id, i, l) => {
       const b = $(id);
       if (b._i !== i + l) {
@@ -664,6 +897,26 @@ const UI = {
     x.scale(sc / k, sc / k);
     x.drawImage(this.map, -(p.x + HALF) * k, -(p.z + HALF) * k);
     x.restore();
+    if (Y.L.length && Math.hypot(p.x, p.z) < LAND + 160) {
+      x.lineCap = 'round';
+      for (const lay of [1, 0])
+        for (const q of Y.L) {
+          const e = PIECE[q.k];
+          if (!!e.lay !== !!lay || (!e.run && e.g !== 'gate' && e.g !== 'jump') || q.k === 'string') continue;
+          const l = e.run ? q.l / 2 : e.w,
+            c = Math.cos(q.r) * l,
+            s = Math.sin(q.r) * l;
+          x.strokeStyle = e.lay
+            ? { brick: '#c9714f', walk: '#c49a68' }[q.k] || '#d9d0bd'
+            : { board: '#fffaf0', picket: '#fffaf0', pair: '#fffaf0', hedge: '#3f7a35', drywall: '#8d8c86' }[q.k] ||
+              (e.g === 'jump' ? '#e2583c' : '#7a5134');
+          x.lineWidth = e.lay ? Math.max(2, e.w * 2 * sc) : 2.4;
+          x.beginPath();
+          x.moveTo(S / 2 + (q.x - c - p.x) * sc, S / 2 + (q.z + s - p.z) * sc);
+          x.lineTo(S / 2 + (q.x + c - p.x) * sc, S / 2 + (q.z - s - p.z) * sc);
+          x.stroke();
+        }
+    }
     const at = (X, Z) => [S / 2 + (X - p.x) * sc, S / 2 + (Z - p.z) * sc],
       dot = (X, Z, r, f) => {
         let [a, b] = at(X, Z);
@@ -686,6 +939,12 @@ const UI = {
       if (h !== W.ride && d < 140) dot(h.x, h.z, h.d.id === G.active ? 6.5 : 5, h.wild ? (h.d.rar > 3 ? '#ff9d5c' : '#fff6de') : '#f0b541');
     }
     for (const s of STATIONS) if (G.st.includes(s.id) && Math.hypot(s.p[0] - p.x, s.p[1] - p.z) < 146) dot(...s.p, 7, '#7fd0c4');
+    for (const [a, b] of folkDots()) dot(a, b, 5, '#ffcf8a');
+    for (const m of G.marks) {
+      const o = markAt(m);
+      if (o && Math.hypot(o.x - p.x, o.z - p.z) < 146) dot(o.x, o.z, 6, '#ffe08a');
+    }
+    if (this.mk) dot(this.mk.x, this.mk.z, 7, '#8fd6ff');
     if (this.qt) dot(this.qt.x, this.qt.z, 7.5, '#ff6f4e');
     x.save();
     x.translate(S / 2, S / 2);
@@ -796,7 +1055,7 @@ const UI = {
     pin(0, 0, '#f0b541', 19, 'H');
     STATIONS.forEach((s) => {
       if (G.st.includes(s.id)) pin(...s.p, '#7fd0c4', 17, 'S');
-      else if (G.reg.includes(s.id)) pin(...s.p, '#dfe6da', 14, '?');
+      else if (G.reg.includes(s.town ? 'lake' : s.id)) pin(...s.p, '#dfe6da', 14, '?');
     });
     COURSES.forEach((q) => {
       if (G.reg.includes(q.id)) pin(...q.gates[0], ['#fffaf0', '#d49a63', '#dfe6ea', '#ffd257'][(G.race[q.id] || { m: 0 }).m], 13, 'R');
@@ -805,11 +1064,26 @@ const UI = {
       if (G.chests.includes(q.id)) pin(q.x, q.z, '#b98a5a', 8);
     });
     G.rum.forEach((k) => {
-      if (!G.leg.includes(k)) pin(...LEGEND_SPOTS[k], '#ff9d5c', 16, '!');
+      if (G.leg.includes(k)) return;
+      const [a, b] = at(...LEGEND_SPOTS[k]);
+      x.beginPath();
+      x.arc(a, b, Math.max(26, 70 * s), 0, TAU);
+      x.fillStyle = 'rgba(255,157,92,.28)';
+      x.fill();
+      x.lineWidth = 3;
+      x.strokeStyle = '#ff9d5c';
+      x.setLineDash([9, 7]);
+      x.stroke();
+      x.setLineDash([]);
+      pin(...LEGEND_SPOTS[k], '#ff9d5c', 14, '!');
+    });
+    G.marks.forEach((m) => {
+      const o = markAt(m);
+      if (o) pin(o.x, o.z, '#ffe08a', 12, '?');
     });
     if (W.cart) pin(W.cart.x, W.cart.z, '#c98a5a', 14, 'W');
-    if (G.mark) pin(...G.mark, '#ff6f4e', 13);
-    if (this.qt && !G.mark) pin(this.qt.x, this.qt.z, '#ff6f4e', 11);
+    if (G.mark) pin(...G.mark, '#8fd6ff', 13);
+    if (this.qt) pin(this.qt.x, this.qt.z, '#ff6f4e', 12);
     const [a, b] = at(p.x, p.z);
     x.save();
     x.translate(a, b);
@@ -868,7 +1142,7 @@ const UI = {
       cur = this.tab;
     $('tabs').innerHTML = T.map(
       ([k, l]) =>
-        `<button data-do="tab:${k}" class="${k === cur || (k === 'home' && ['ward', 'haul', 'errands', 'train', 'foals', 'trade'].includes(cur)) ? 'on' : ''}">${l}</button>`,
+        `<button data-do="tab:${k}" class="${k === cur || (k === 'home' && ['ward', 'errands', 'train', 'foals', 'trade'].includes(cur)) || (k === 'quests' && cur === 'work') ? 'on' : ''}">${l}</button>`,
     ).join('');
     const b = $('body'),
       y = b.scrollTop;
@@ -1022,7 +1296,7 @@ const PAGE = {
   },
   home() {
     const at = Math.hypot(G.p.x, G.p.z) < 130;
-    return `<h2>Homestead, level ${G.b.cottage}</h2><p>${SEASONS[W.wx.si]}, day ${(G.days % SEASON_D) + 1} of ${SEASON_D}. ${WX[W.wx.k].n}. The trough is ${Math.round(G.trough)}% full.</p><p class="note">${at ? 'Gather what a plot needs, then build.' : 'You are away from home. Plans only.'}</p><div class="row">${btn('Wardrobe', 'go:ward', { c: 'ghost' })}${btn('Errands', 'go:errands', { c: 'ghost', off: !at })}${G.gear.wagon ? btn('Haulage', 'haulage', { c: 'ghost', off: !at }) : ''}${G.b.ring ? btn('Training', 'go:train', { c: 'ghost', off: !at }) : ''}${G.b.foaling ? btn('Foals', 'go:foals', { c: 'ghost', off: !at }) : ''}${G.b.market ? btn('Market', 'go:trade', { c: 'ghost', off: !at }) : ''}${btn('Sleep till dawn', 'sleep:6.5', { c: 'ghost', off: !at })}${btn('Wait for night', 'sleep:20.6', { c: 'ghost', off: !at })}</div><div class="grid">${Object.keys(
+    return `<h2>Homestead, level ${G.b.cottage}</h2><p>${SEASONS[W.wx.si]}, day ${(G.days % SEASON_D) + 1} of ${SEASON_D}. ${WX[W.wx.k].n}. The trough is ${Math.round(G.trough)}% full.</p><p class="note">${at ? 'Gather what a plot needs, then build.' : 'You are away from home. Plans only.'}</p><div class="row">${btn('Wardrobe', 'go:ward', { c: 'ghost' })}${btn('Errands', 'go:errands', { c: 'ghost', off: !at })}${btn('Work orders', 'workhome', { c: 'ghost', off: !at })}${G.b.ring ? btn('Training', 'go:train', { c: 'ghost', off: !at }) : ''}${G.b.foaling ? btn('Foals', 'go:foals', { c: 'ghost', off: !at }) : ''}${G.b.market ? btn('Market', 'go:trade', { c: 'ghost', off: !at }) : ''}${btn('Sleep till dawn', 'sleep:6.5', { c: 'ghost', off: !at })}${btn('Wait for night', 'sleep:20.6', { c: 'ghost', off: !at })}</div><article class="land"><div class="lp">${['gate', 'lamp', 'round', 'upright'].map((k) => `<img src="${piecePic(k)}" alt="">`).join('')}</div><div><h3>Fences, paths and gardens</h3><p>Set them down anywhere on your land. Taking a piece up gives back all it cost.</p>${btn('Lay out your land', 'plan', { off: !onLand(G.p.x, G.p.z, 26) })}</div></article><div class="grid">${Object.keys(
       BUILD,
     )
       .map((id) => {
@@ -1045,7 +1319,7 @@ const PAGE = {
             if (!kn) {
               const i = CHEST_LOOT.findIndex((c) => c === t + ':' + k),
                 q = QUESTS.find((q) => q.r.recipe === t + ':' + k);
-              return `<article class="unk"><span class="none"></span><h3>Unknown pattern</h3><p>${i >= 0 ? `Rumoured to lie in ${REGIONS.find((r) => r.id === CHEST_MAP[i]).name}.` : q ? `Someone in ${q.at ? REGIONS.find((r) => r.id === q.at).name : 'Larkmeadow'} may teach you.` : ''}</p></article>`;
+              return `<article class="unk"><span class="none"></span><h3>Unknown pattern</h3><p>${i >= 0 ? `Rumoured to lie in ${REGIONS.find((r) => r.id === CHEST_MAP[i]).name}.` : q ? `${q.by} at ${placeName(FOLK[q.at || 'maren'].st)} may teach you.` : ((T) => (T ? `You learn this one by finding all the ${T.n.toLowerCase()}.` : ''))(Object.values(TROVE).find((T) => T.all === t + ':' + k))}</p></article>`;
             }
             const own = G.own[t[0] + ':' + k] || 0,
               low = (G.b.workshop || 0) < o.need;
@@ -1066,7 +1340,7 @@ const PAGE = {
   },
   map() {
     const st = STATIONS.filter((s) => G.st.includes(s.id));
-    return `<div class="maphead"><h2>${esc(W.region.name)}</h2>${btn((UI.zoom || 1) > 1 ? 'Whole island' : 'Zoom in', 'zoom', { c: 'ghost sm' })}</div><canvas id="bigmap" width="1000" height="1000" aria-label="Island map. Tap to set a marker."></canvas><p class="note">Tap anywhere to set a marker, and again on it to clear. H home, S station, R race, W wagon, ! rumour.</p><h3>Travel</h3><div class="row">${btn('Homestead', 'travel:home', { c: 'ghost' })}${st.map((s) => btn(s.name, 'travel:' + s.id, { c: 'ghost' })).join('')}</div>${st.length ? '' : '<p class="note">Reach a station once to travel back to it any time.</p>'}<h3>Who lives where</h3><div class="grid small">${REGIONS.map(
+    return `<div class="maphead"><h2>${esc(whereAmI())}</h2>${btn((UI.zoom || 1) > 1 ? 'Whole island' : 'Zoom in', 'zoom', { c: 'ghost sm' })}</div><canvas id="bigmap" width="1000" height="1000" aria-label="Island map. Tap to set a marker."></canvas><p class="note">Tap anywhere to set a marker, and again on it to clear. H home, S station, R race, W wagon, ! legend, ? something you heard about.</p><h3>Travel</h3><div class="row">${btn('Homestead', 'travel:home', { c: 'ghost' })}${st.map((s) => btn(s.name, 'travel:' + s.id, { c: 'ghost' })).join('')}</div>${st.length ? '' : '<p class="note">Reach a station once to travel back to it any time.</p>'}<h3>Who lives where</h3><div class="grid small">${REGIONS.map(
       (r) => {
         const b = Object.values(BREEDS).find((b) => b.reg === r.id),
           s = G.reg.includes(r.id);
@@ -1075,37 +1349,10 @@ const PAGE = {
     ).join('')}</div>`;
   },
   quests() {
-    const act = Object.keys(G.q).map((k) => QM[k]),
-      n = mainNext();
-    return `<h2>Quests</h2>${n && !G.q[n.id] ? `<article class="q"><h3>${n.n}</h3><p>Maren has something for you.</p></article>` : ''}${act
-      .map(
-        (q) =>
-          `<article class="q ${G.track === q.id ? 'hi' : ''}"><h3>${q.n}</h3>${
-            goalsDone(q)
-              ? `<p>Done. Return to ${q.by}.</p>`
-              : q.g
-                  .map((g, i) => {
-                    const [a, b] = goalN(q, i);
-                    return `<p class="${a >= b ? 'done' : ''}">${g.t}${b > 1 ? `, ${Math.floor(a)} of ${b}` : ''}</p>`;
-                  })
-                  .join('')
-          }<div class="costs">${Object.entries(q.r)
-            .map(([k, v]) =>
-              k === 'recipe' ? `<span class="cost">${ic('recipe', 20)}Pattern</span>` : `<span class="cost">${ic(k, 20)}${v}</span>`,
-            )
-            .join('')}</div>${G.track === q.id ? '<small>Following</small>' : btn('Follow', 'track:' + q.id, { c: 'ghost sm' })}</article>`,
-      )
-      .join('')}
-    <h3 class="hh">Island record</h3><div class="rec"><div><b>${G.qd.length}</b>quests done</div><div><b>${G.tamed}</b>horses tamed</div><div><b>${(G.dist / 1000).toFixed(1)}</b>km ridden</div><div><b>${G.chests.length}/${CHESTS.length}</b>saddlers' trunks</div><div><b>${G.shoes.length}/${SHOES.length}</b>lucky horseshoes</div><div><b>${G.reg.length}/8</b>regions seen</div></div>
-    <h3 class="hh">Races</h3>${COURSES.map((c) => {
-      const r = G.race[c.id];
-      return `<div class="line"><span>${c.name}</span><small>${r ? ['Finished', 'Bronze', 'Silver', 'Gold'][r.m] + ', ' + fmtT(r.t) : 'Not run yet'}. Gold ${fmtT(c.gold)}</small></div>`;
-    }).join('')}<h3 class="hh">Legends</h3>${Object.entries(LEGENDS)
-      .map(
-        ([k, l]) =>
-          `<div class="line"><span>${G.leg.includes(k) || G.rum.includes(k) ? l.n : 'Unheard of'}</span><small>${G.leg.includes(k) ? 'Tamed' : G.rum.includes(k) ? l.d : 'Ask for rumours at the stations'}</small></div>`,
-      )
-      .join('')}`;
+    return journal();
+  },
+  work(id) {
+    return workPage(id);
   },
   pack() {
     const K = Object.keys(ITEMS);
@@ -1113,8 +1360,8 @@ const PAGE = {
   },
   set() {
     const o = G.opt || {};
-    return `<h2>Settings</h2><div class="line"><span>Sound</span>${btn(Snd.on ? 'On' : 'Off', 'snd', { c: 'ghost sm' })}</div><div class="line"><span>Detail</span>${btn(['Automatic', 'Low', 'High'][o.q || 0], 'qual', { c: 'ghost sm' })}</div><div class="line"><span>Look speed</span>${btn(['Normal', 'Fast', 'Slow'][o.s || 0], 'sens', { c: 'ghost sm' })}</div><div class="line"><span>Look up and down</span>${btn(o.inv ? 'Reversed' : 'Normal', 'inv', { c: 'ghost sm' })}</div><div class="line"><span>Saved ${store.ready ? 'to your account' : 'in this browser'}</span>${btn('Save now', 'save', { c: 'ghost sm' })}</div>
-    <h3 class="hh">Controls</h3><p>Touch: left thumb moves, right thumb looks. Keyboard: WASD to move, drag to look, E act or soothe, Shift spur or sprint, Space jump, C sneak or dismount, F feed, Q whistle, care or lasso, T tricks, P photo, M map, Tab menu.</p><h3 class="hh">How horses work</h3><p>Trust grows by feeding, brushing, tricks, riding, training and soothing a horse right after it strays. Blankets need 25 trust and saddles 40. At 45 a horse keeps to roads by itself, by 78 it no longer strays, and at 95 it gains a spur. Apples and carrots also calm wild horses before you leap on. A clean horse gets its spurs back faster, packed hooves slow it, and the trough by the stable keeps the yard watered.</p><h3 class="hh">Weather and seasons</h3><p>Each season lasts three days. Rain and snow slow you off the road, and rain hurries the carrots. Wild horses hear and see less in fog and rain. Thunder and birds startle nervous horses, so soothe them at once. Some horses only show themselves in certain weather.</p><div class="row end">${btn(UI.sure === 'new' ? 'Yes, erase this homestead' : 'Start over', 'newgame', { c: UI.sure === 'new' ? 'red' : 'ghost' })}</div>`;
+    return `<h2>Settings</h2><div class="line"><span>Sound</span>${btn(Snd.on ? 'On' : 'Off', 'snd', { c: 'ghost sm' })}</div><div class="line"><span>Detail</span>${btn(['Automatic', 'Low', 'High'][o.q || 0], 'qual', { c: 'ghost sm' })}</div><div class="line"><span>Look speed</span>${btn(['Normal', 'Fast', 'Slow'][o.s || 0], 'sens', { c: 'ghost sm' })}</div><div class="line"><span>Look up and down</span>${btn(o.inv ? 'Reversed' : 'Normal', 'inv', { c: 'ghost sm' })}</div><div class="line"><span>Saved ${store.ready ? 'to your account' : 'in this browser'}</span>${btn('Save now', 'save', { c: 'ghost sm' })}</div>${keepHTML()}
+    <h3 class="hh">Controls</h3><p>Touch: left thumb moves, right thumb looks. Keyboard: WASD to move, drag to look, E act or soothe, Shift spur or sprint, Space jump, C sneak or dismount, F feed, Q whistle, care or lasso, T tricks, P photo, B lay out your land, M map, Tab menu.</p><h3 class="hh">How horses work</h3><p>Trust grows by feeding, brushing, tricks, riding, training and soothing a horse right after it strays. Blankets need 25 trust and saddles 40. At 45 a horse keeps to roads by itself, by 78 it no longer strays, and at 95 it gains a spur. Apples and carrots also calm wild horses before you leap on. A clean horse gets its spurs back faster, packed hooves slow it, and the trough by the stable keeps the yard watered.</p><h3 class="hh">Weather and seasons</h3><p>Each season lasts three days. Rain and snow slow you off the road, and rain hurries the carrots. Wild horses hear and see less in fog and rain. Thunder and birds startle nervous horses, so soothe them at once. Some horses only show themselves in certain weather. Outside Frostfell there is snow only in winter, and Redstone never gets any.</p><h3 class="hh">People and work</h3><p>Slow down beside anybody on the road and they will stop to talk. They know where things are hidden, they race, they trade, and now and then they need a hand. Work orders wait at every station and at home. Parcels are handed over in person; loads need the wagon, and a loaded wagon has to be driven the whole way. Whatever you follow on the Quests page is what the orange marker points at. Tap the map for a marker of your own, in blue.</p><div class="row end">${btn(UI.sure === 'new' ? 'Yes, erase this homestead' : 'Start over', 'newgame', { c: UI.sure === 'new' ? 'red' : 'ghost' })}</div>`;
   },
   train() {
     const ok = (h) => !(h.foal && h.foal.grown > now()) && h.reg && !G.errands.some((e) => e.h === h.id),
@@ -1176,22 +1423,6 @@ const PAGE = {
       })
       .join('')}`;
   },
-  haul(id = 'home') {
-    UI.hid = id;
-    const H_ = G.haul,
-      e = W.cart && W.cart.hit,
-      str = e ? Math.round(statOf(e.d, 'str')) : 0,
-      here = cartHere();
-    return `<h2>Haulage</h2>${H_ ? `<article class="q hi"><h3>${esc(H_.n[0].toUpperCase() + H_.n.slice(1))}</h3><p>To ${esc(placeName(H_.to))}. ${Math.round(H_.cond * 100)}% sound, worth ${Math.round(H_.pay * (0.3 + 0.7 * H_.cond))} bits now.</p>${btn('Give up this load', 'dropload', { c: 'ghost sm' })}</article>` : ''}<p class="note">${!here ? 'Bring your wagon here to load it.' : !e ? 'Hitch a horse to the wagon to take a load.' : `${esc(e.d.name)} pulls with ${str} Strength.`} Smooth driving keeps the load sound, and sound loads pay in full.</p>${
-      haulOffers(id)
-        .map((o, i) => {
-          const done = (G.hd || {})[id + G.days + '_' + i],
-            weak = str < o.need;
-          return `<article class="q"><h3>${esc(o.n[0].toUpperCase() + o.n.slice(1))}</h3><p>${o.c} crates to ${esc(placeName(o.to))}, ${o.d} m. Needs ${o.need} Strength.</p><div class="costs"><span class="cost">${ic('bits', 20)}${o.pay}</span></div>${btn(done ? 'Taken today' : H_ ? 'Wagon is full' : e && weak ? 'Not strong enough' : 'Load up', 'load:' + i, { off: done || H_ || !e || !here || weak })}</article>`;
-        })
-        .join('') || '<p>Reach a station first, so there is somewhere to deliver to.</p>'
-    }<p class="note">New loads every morning.</p>`;
-  },
   book() {
     const T = [...Object.keys(BREEDS), 'leg'],
       cur = T.includes(UI.bk) ? UI.bk : (W.region && T.find((b) => b !== 'leg' && BREEDS[b].reg === W.region.id)) || 'meadow',
@@ -1234,7 +1465,7 @@ const PAGE = {
       up = (k) => Math.ceil(ITEMS[k].p * 1.6 * k0),
       dn = (k) => Math.max(1, Math.floor(ITEMS[k].p * (G.b.market >= 2 ? 1.2 : 1))),
       S = SHOPS[id] || SHOPS.home;
-    return `<div class="maphead"><h2>${id === 'home' ? 'Market' : esc(STATIONS.find((s) => s.id === id).name)}</h2><span class="cost big">${ic('bits', 26)}${G.bits}</span></div><h3>Buy</h3>${S.map((k) => `<div class="line">${ic(k, 30)}<span>${ITEMS[k].n}<small>${up(k)} bits each, you have ${G.inv[k] || 0}</small></span>${btn('1', `buy:${k}:1:${up(k)}`, { c: 'ghost sm', off: G.bits < up(k) })}${btn('5', `buy:${k}:5:${up(k)}`, { c: 'ghost sm', off: G.bits < up(k) * 5 })}</div>`).join('')}<h3 class="hh">Sell</h3>${
+    return `<div class="maphead"><h2>${id === 'home' ? 'Market' : id === 'pedlar' ? `${esc(W.pedlar)}’s wagon` : esc(placeName(id))}</h2><span class="cost big">${ic('bits', 26)}${G.bits}</span></div><h3>Buy</h3>${S.map((k) => `<div class="line">${ic(k, 30)}<span>${ITEMS[k].n}<small>${up(k)} bits each, you have ${G.inv[k] || 0}</small></span>${btn('1', `buy:${k}:1:${up(k)}`, { c: 'ghost sm', off: G.bits < up(k) })}${btn('5', `buy:${k}:5:${up(k)}`, { c: 'ghost sm', off: G.bits < up(k) * 5 })}</div>`).join('')}<h3 class="hh">Sell</h3>${
       Object.keys(ITEMS)
         .filter((k) => G.inv[k])
         .map(
@@ -1385,8 +1616,8 @@ const DO = {
     makeGear(k);
     UI.draw();
   },
-  haulage() {
-    UI.tab = 'haul';
+  workhome() {
+    UI.tab = 'work';
     UI.arg = 'home';
     UI.draw(true);
   },
@@ -1394,9 +1625,29 @@ const DO = {
     takeHaul(UI.hid || 'home', +i);
     UI.draw();
   },
+  parcel(i) {
+    takeParcel(UI.hid || 'home', +i);
+    UI.draw();
+  },
+  giveup(id) {
+    if (UI.sure !== 'j' + id) {
+      UI.sure = 'j' + id;
+      return UI.draw();
+    }
+    UI.sure = null;
+    G.jobs = G.jobs.filter((j) => j.id !== id);
+    if (G.track === id) G.track = null;
+    UI.dirty = 1;
+    save();
+    UI.draw();
+  },
   dropload() {
-    G.haul = null;
-    if (W.cart) W.cart.load = 0;
+    if (UI.sure !== 'load') {
+      UI.sure = 'load';
+      return UI.draw();
+    }
+    UI.sure = null;
+    dropLoad();
     UI.draw();
   },
   bk(b) {
@@ -1517,6 +1768,25 @@ const DO = {
     UI.sel = null;
     UI.draw(true);
   },
+  plan() {
+    startPlan();
+  },
+  plx() {
+    endPlan();
+  },
+  plundo() {
+    planUndo();
+  },
+  plg(g) {
+    const q = W.plan;
+    if (!q) return;
+    q.last = { ...q.last, [q.g]: q.k };
+    planPick((q.last || {})[g] || Object.keys(PIECE).find((k) => PIECE[k].g === g));
+    UI.planUI();
+  },
+  plk(k) {
+    planPick(k);
+  },
   build(id) {
     if (buildUp(id)) {
       UI.arg = null;
@@ -1539,9 +1809,11 @@ const DO = {
     UI.close();
     travel(id);
   },
-  track(id) {
-    G.track = id;
-    UI.dirty = 1;
+  track(...a) {
+    const id = a.join(':');
+    if (!id) return;
+    follow(id);
+    save();
     UI.draw();
   },
   drill(k) {
@@ -1722,8 +1994,29 @@ function setupInput() {
       T.setPointerCapture(e.pointerId);
     } catch (_) {}
     grab((down = { id: e.pointerId, x: e.clientX, y: e.clientY, mouse: e.pointerType === 'mouse' }));
+    if (W.plan) {
+      TCH.tap = pts.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+      if (pts.size === 2 && Math.hypot(In.mx, In.my) < 0.16) {
+        letGo();
+        lk = null;
+        TCH.on = 1;
+        TCH.two = null;
+      }
+    }
   });
   T.addEventListener('pointermove', (e) => {
+    if (W.plan) {
+      if (e.pointerType === 'mouse') {
+        W.plan.mouse = [e.clientX, e.clientY];
+        W.plan.to = null;
+      }
+      if (TCH.tap && e.pointerId === TCH.tap.id && Math.hypot(e.clientX - TCH.tap.x, e.clientY - TCH.tap.y) > 9) TCH.tap = null;
+      if (TCH.on && pts.size > 1 && pts.has(e.pointerId)) {
+        pts.set(e.pointerId, [e.clientX, e.clientY]);
+        planPinch([...pts.values()]);
+        return;
+      }
+    }
     if (rub && e.pointerId === rub.id && W.care) {
       careRub(e.clientX, e.clientY, Math.min(60, Math.hypot(e.clientX - rub.x, e.clientY - rub.y)));
       rub.x = e.clientX;
@@ -1760,7 +2053,7 @@ function setupInput() {
       const o = (G && G.opt) || {},
         s = (e.pointerType === 'mouse' ? 0.0042 : 0.0062) * [1, 1.6, 0.6][o.s || 0];
       cam.yaw -= (e.clientX - lk.x) * s;
-      cam.pitch = clamp(cam.pitch + (e.clientY - lk.y) * s * 0.7 * (o.inv ? -1 : 1), -0.32, 1.15);
+      cam.pitch = clamp(cam.pitch + (e.clientY - lk.y) * s * 0.7 * (o.inv ? -1 : 1), -0.32, W.plan ? 1.36 : 1.15);
       lk.x = e.clientX;
       lk.y = e.clientY;
       cam.idle = 0;
@@ -1771,6 +2064,13 @@ function setupInput() {
     rub = null;
     pinch = null;
     pts.delete(e.pointerId);
+    if (W.plan) {
+      const t = TCH.tap;
+      TCH.tap = null;
+      if (pts.size < 2) TCH.on = 0;
+      if (t && t.id === e.pointerId && e.type === 'pointerup' && e.timeStamp - t.t < 320)
+        e.pointerType === 'mouse' ? planGo() : planTap(e.clientX, e.clientY);
+    }
     if (js && e.pointerId === js.id) letGo();
     if (lk && e.pointerId === lk.id) lk = null;
     if (W.mode === 'photo' && pts.size === 1) {
@@ -1787,6 +2087,10 @@ function setupInput() {
       e.preventDefault();
       if (W.mode === 'photo') {
         W.ph.d = clamp(W.ph.d * (1 + e.deltaY * 0.001), 1.2, 16);
+        return;
+      }
+      if (W.plan) {
+        W.plan.D = clamp(W.plan.D * (1 + e.deltaY * 0.001), 7, 46);
         return;
       }
       cam.zoom = clamp((cam.zoom || 1) * (1 + e.deltaY * 0.001), 0.55, 1.8);
@@ -1823,6 +2127,14 @@ function setupInput() {
     audioStart();
     startPhoto();
   });
+  $('bYard').addEventListener('click', () => {
+    audioStart();
+    startPlan();
+  });
+  on('plGo', planGo);
+  on('plTurn', () => planTurn());
+  on('plTint', planTint);
+  on('plDel', planDel);
   $('phHour').addEventListener('input', (e) => {
     W.hour = +e.target.value;
   });
@@ -1837,6 +2149,10 @@ function setupInput() {
     ['bFeed', feed],
     ['bWhis', whistle],
     ['bTrick', () => UI.tricks(!UI.trOpen)],
+    ['plGo', planGo],
+    ['plTurn', () => planTurn()],
+    ['plTint', planTint],
+    ['plDel', planDel],
   ])
     $(id).addEventListener('click', (e) => {
       if (e.detail === 0) f();
@@ -1873,7 +2189,7 @@ function setupInput() {
     UI.bigMap();
   });
   addEventListener('keydown', (e) => {
-    if (e.target.matches('input')) return;
+    if (e.target.matches('input,textarea') || !$('keep').hidden) return;
     const k = e.key.toLowerCase();
     if (e.repeat) {
       if (['arrowup', 'arrowdown', ' ', 'tab'].includes(k)) e.preventDefault();
@@ -1883,6 +2199,18 @@ function setupInput() {
     keys();
     if (W.mode === 'title') return;
     audioStart();
+    if (W.plan) {
+      if (k === 'escape') endPlan();
+      else if (['e', ' ', 'enter'].includes(k)) {
+        e.preventDefault();
+        planGo();
+      } else if (k === 'r') planTurn();
+      else if (k === 'q') planTurn(-1);
+      else if (k === 'c') planTint();
+      else if (k === 'z') planUndo();
+      else if (['x', 'delete', 'backspace'].includes(k)) planDel();
+      return;
+    }
     if (W.mode === 'photo') {
       if (k === 'escape' || k === 'p') endPhoto();
       else if (k === ' ' || k === 'enter') {
@@ -1938,6 +2266,7 @@ function setupInput() {
     else if (k === 'q') whistle();
     else if (k === 't') UI.tricks(!UI.trOpen);
     else if (k === 'p') startPhoto();
+    else if (k === 'b') startPlan();
     else if (k === 'm') UI.open('map');
     else if (k === 'tab') {
       e.preventDefault();
@@ -2120,6 +2449,7 @@ function loop(t) {
     W.parts = W.parts.filter((q) => q.l > 0);
     cam.yaw = 2;
     wildTick();
+    lookTick();
     wildStep(dt);
     ambient(dt);
     draw();
@@ -2136,6 +2466,7 @@ function loop(t) {
     night: W.hour > 20 || W.hour < 5,
     rain: W.wx.rain,
     gust: W.wx.gust,
+    sea: seaNear(dt),
   });
   if (raw < 0.2) {
     fpsA += raw;
@@ -2191,6 +2522,7 @@ async function boot() {
     }
     buildTools();
     buildCart();
+    buildLoads();
     uploadWorld();
     chunkBounds();
     fixedWorld();
@@ -2240,6 +2572,7 @@ async function boot() {
     W.fx = [b.x, b.y + 1, b.z];
     W.region = REGIONS[0];
     setupInput();
+    setupKeep();
     say(1, '');
     requestAnimationFrame((t) => {
       last = t;
@@ -2265,6 +2598,14 @@ async function boot() {
       $('start').innerHTML = mine
         ? `<button class="b" id="cont">Continue</button><button class="b ghost" id="fresh">New homestead</button><small>${mine.horses.length} horse${mine.horses.length === 1 ? '' : 's'}, homestead level ${mine.b.cottage}, ${(mine.dist / 1000).toFixed(1)} km ridden</small>`
         : '<button class="b" id="fresh">Ride out</button>';
+      {
+        const b = document.createElement('button');
+        b.className = 'lnk';
+        b.textContent = 'Load a backup';
+        b.onclick = askCopy;
+        $('start').append(b);
+      }
+      startWith = go;
       if (mine) $('cont').onclick = () => go(mine);
       let sure = 0;
       $('fresh').onclick = () => {

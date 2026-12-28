@@ -65,6 +65,11 @@ const ICON = {
   x: '<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>',
 };
 const ic = (k, s) => sv(ICON[k] || '', s);
+/* the race marker: a flag for the finish, and which way to turn */
+const FLAG =
+    '<path d="M6 21.500V3" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/><path d="M7 3.500h13l-3.200 4.700L20 13H7z" fill="currentColor"/>',
+  TURN =
+    '<path d="M4.500 4l7.500 8-7.500 8M12.500 4l7.500 8-7.500 8" fill="none" stroke="currentColor" stroke-width="3.800" stroke-linecap="round" stroke-linejoin="round"/>';
 const btn = (label, act, o = {}) => `<button class="b ${o.c || ''}" data-do="${esc(act)}" ${o.off ? 'disabled' : ''}>${label}</button>`;
 const costHTML = (c) =>
   Object.entries(c || {})
@@ -149,8 +154,9 @@ const UI = {
     setTimeout(() => d.classList.add('out'), 3200);
     setTimeout(() => d.remove(), 3700);
   },
+  /* nothing to read in the middle of a race: it is said the next time instead */
   tip(id, t) {
-    if (G.tips.includes(id)) return;
+    if (W.race || G.tips.includes(id)) return;
     G.tips.push(id);
     this.toast(t);
   },
@@ -501,7 +507,7 @@ const UI = {
     if (this.box && this.boxN === n >> 2) return this.box;
     this.boxN = n >> 2;
     const L = [];
-    for (const e of document.querySelectorAll('#btns>button,#hcard,#quest,#mini,#clock,#mrow>button'))
+    for (const e of document.querySelectorAll('#btns>button,#hcard,#quest,#race,#mini,#clock,#mrow>button'))
       if (!e.hidden) {
         const r = e.getBoundingClientRect();
         if (r.width > 4) L.push([r.left - 6, r.top - 4, r.right + 6, r.bottom + 12]);
@@ -514,9 +520,10 @@ const UI = {
     return (this.box = L);
   },
   /* the nearest free place for a marker and its label (m: half its width). It glides there, so it never jumps */
-  clearSpot(e, X, Y, m, tall = 44) {
-    const B =
-        tall === 44
+  clearSpot(e, X, Y, m, tall = 44, race = false) {
+    const B = race
+        ? this.solid().concat(this.note)
+        : tall === 44
           ? this.solid()
           : this.solid().concat(
               this.note,
@@ -576,6 +583,39 @@ const UI = {
     $('mSay' + i).firstElementChild.innerHTML = (name ? `<b>${esc(name)}</b>` : '') + esc(text);
   },
 
+  /* what the markers point at, and what they say. In a race that is the next gate, by its number, and the one after it */
+  aim() {
+    const p = G.p,
+      r = W.race,
+      n = r && r.c.gates.length,
+      q = r && !r.c.line && r.i < n ? r.c.gates[(r.i + 1) % n] : null;
+    this.qt = r && r.cd > 0 ? null : questTarget();
+    if (this.qt && this.qt.l === 'Wild herd' && Math.hypot(this.qt.x - p.x, this.qt.z - p.z) < 38) this.qt = null;
+    this.mk = r
+      ? q && !(r.cd > 0) && { x: q[0], z: q[1], y: hAt(...q) + 4.2, l: '', gate: r.i + 1 === n ? 'F' : String(r.i + 1), then: 1 }
+      : G.mark
+        ? { x: G.mark[0], z: G.mark[1], y: hAt(...G.mark) + 2, l: 'Your marker' }
+        : null;
+    for (const [t, id] of [
+      [this.qt, 'mQuest'],
+      [this.mk, 'mMark'],
+    ])
+      if (t) {
+        const m = $(id),
+          d = Math.round(Math.hypot(t.x - p.x, t.z - p.z)),
+          s = t.then ? '' : `${t.l}${d > 14 ? ' ' + d + ' m' : ''}`.trim(),
+          e = m.querySelector('span'),
+          k = t.gate || '';
+        t.wide = s.length;
+        if (e.textContent !== s) e.textContent = s;
+        if (m._g !== k) {
+          m._g = k;
+          m.classList.toggle('go', !!k);
+          m.classList.toggle('then', !!t.then);
+          m.querySelector('i').innerHTML = k ? `<b>${k === 'F' ? sv(FLAG, 24) : k}</b>${sv(TURN, 40)}` : '';
+        }
+      }
+  },
   /* per-frame bits: anything pinned to the world */
   frame() {
     if (W.mode === 'title' || !W.VP) return;
@@ -606,7 +646,32 @@ const UI = {
       e.classList.toggle('edge', off);
       let X = (x * 0.5 + 0.5) * w,
         Y = (0.5 - y * 0.5) * h;
-      if (clampIt) {
+      if (t.gate && clampIt) {
+        /* a gate: over it while you can see it; else at the side of the screen where it lies, and it keeps to that side while the gate is right behind you */ const big =
+            off ? 76 : 78,
+          m = Math.max(off ? 44 : 38, (t.wide || 0) * 4.9 + 8);
+        if (off) {
+          const a = angDiff(cam.yaw, Math.atan2(t.x - G.p.x, t.z - G.p.z)),
+            L = Math.abs(a) > 2.7 && e._side ? e._side : a > 0 ? -1 : 1;
+          e._side = L;
+          e.classList.toggle('l', L < 0);
+          X = L < 0 ? SCR.l + m : w - SCR.r - m;
+          Y = h * (w > h ? 0.47 : 0.45);
+        } else e._side = 0;
+        X = clamp(X, SCR.l + m, w - SCR.r - m);
+        Y = clamp(Y, SCR.t + big, h * 0.7);
+        [X, Y] = this.clearSpot(e, X, Y, m, big, true);
+        e._at = [X, Y, m];
+      } else if (t.then) {
+        /* the one after: only where there is room for it */ const q = $('mQuest')._at || [-99, -99];
+        if (
+          Math.hypot(X - q[0], Y - q[1] + 26) < 46 ||
+          this.solid()
+            .concat(this.note)
+            .some((b) => X + 14 > b[0] && X - 14 < b[2] && Y > b[1] && Y - 30 < b[3])
+        )
+          e.hidden = true;
+      } else if (clampIt) {
         const m = Math.max(74, (t.l || '').length * 4.2 + 26);
         X = clamp(X, SCR.l + m, w - SCR.r - m);
         [X, Y] = this.clearSpot(e, X, Y, m);
@@ -621,7 +686,7 @@ const UI = {
     };
     const quiet = this.isOpen || this.talking || W.mode !== 'play';
     pin($('mQuest'), quiet ? null : this.qt, true);
-    pin($('mMark'), quiet ? null : this.mk, true);
+    pin($('mMark'), quiet ? null : this.mk, !W.race);
     pin($('mCtx'), quiet || !W.ctx ? null : W.ctx, false);
     (this.tags || [0, 0, 0, 0, 0]).forEach((t, i) => pin($('mTag' + i), quiet ? null : t, false));
     this.says.forEach((q, i) => {
@@ -730,19 +795,7 @@ const UI = {
       lookAround();
     }
     if (this.n % 2 === 0) {
-      this.qt = questTarget();
-      if (this.qt && this.qt.l === 'Wild herd' && Math.hypot(this.qt.x - p.x, this.qt.z - p.z) < 38) this.qt = null;
-      this.mk = G.mark && !W.race ? { x: G.mark[0], z: G.mark[1], y: hAt(...G.mark) + 2, l: 'Your marker' } : null;
-      for (const [t, id] of [
-        [this.qt, 'mQuest'],
-        [this.mk, 'mMark'],
-      ])
-        if (t) {
-          const d = Math.round(Math.hypot(t.x - p.x, t.z - p.z)),
-            s = `${t.l}${d > 14 ? ' ' + d + ' m' : ''}`,
-            e = $(id).querySelector('span');
-          if (e.textContent !== s) e.textContent = s;
-        }
+      this.aim();
       const T = [];
       if (!W.race) {
         for (const o of W.horses)
@@ -804,7 +857,8 @@ const UI = {
         m = Math.round(Math.abs(g.gap || 0));
       $('raceG').textContent = m < 2 ? 'Neck and neck' : g.gap > 0 ? `${g.name} is ${m} m ahead` : `You are ${m} m ahead`;
       $('raceM').textContent = 'First to the flags';
-    } else if (W.race) $('raceG').textContent = `Gate ${Math.min(W.race.i, W.race.c.gates.length)} of ${W.race.c.gates.length}`;
+    } else if (W.race)
+      $('raceG').textContent = W.race.i < W.race.c.gates.length ? `Gate ${W.race.i} of ${W.race.c.gates.length}` : 'To the finish';
     if (W.race && !W.race.c.line) {
       const r = W.race,
         m =
@@ -944,8 +998,24 @@ const UI = {
       const o = markAt(m);
       if (o && Math.hypot(o.x - p.x, o.z - p.z) < 146) dot(o.x, o.z, 6, '#ffe08a');
     }
-    if (this.mk) dot(this.mk.x, this.mk.z, 7, '#8fd6ff');
-    if (this.qt) dot(this.qt.x, this.qt.z, 7.5, '#ff6f4e');
+    if (W.race) {
+      /* the way through the next two gates */ const a = [this.qt, this.mk].filter(Boolean);
+      x.beginPath();
+      x.moveTo(S / 2, S / 2);
+      for (const q of a) x.lineTo(...at(q.x, q.z));
+      x.lineJoin = 'round';
+      x.lineWidth = 8;
+      x.strokeStyle = '#17343a';
+      x.stroke();
+      x.lineWidth = 4;
+      x.strokeStyle = '#8ff6ff';
+      x.stroke();
+      if (this.mk) dot(this.mk.x, this.mk.z, 7, '#eafcff');
+      if (this.qt) dot(this.qt.x, this.qt.z, 11, '#5cf2ff');
+    } else {
+      if (this.mk) dot(this.mk.x, this.mk.z, 7, '#8fd6ff');
+      if (this.qt) dot(this.qt.x, this.qt.z, 7.5, '#ff6f4e');
+    }
     x.save();
     x.translate(S / 2, S / 2);
     x.rotate(Math.PI - p.yaw);
@@ -1361,7 +1431,7 @@ const PAGE = {
   set() {
     const o = G.opt || {};
     return `<h2>Settings</h2><div class="line"><span>Sound</span>${btn(Snd.on ? 'On' : 'Off', 'snd', { c: 'ghost sm' })}</div><div class="line"><span>Detail</span>${btn(['Automatic', 'Low', 'High'][o.q || 0], 'qual', { c: 'ghost sm' })}</div><div class="line"><span>Look speed</span>${btn(['Normal', 'Fast', 'Slow'][o.s || 0], 'sens', { c: 'ghost sm' })}</div><div class="line"><span>Look up and down</span>${btn(o.inv ? 'Reversed' : 'Normal', 'inv', { c: 'ghost sm' })}</div><div class="line"><span>Saved ${store.ready ? 'to your account' : 'in this browser'}</span>${btn('Save now', 'save', { c: 'ghost sm' })}</div>${keepHTML()}
-    <h3 class="hh">Controls</h3><p>Touch: left thumb moves, right thumb looks. Keyboard: WASD to move, drag to look, E act or soothe, Shift spur or sprint, Space jump, C sneak or dismount, F feed, Q whistle, care or lasso, T tricks, P photo, B lay out your land, M map, Tab menu.</p><h3 class="hh">How horses work</h3><p>Trust grows by feeding, brushing, tricks, riding, training and soothing a horse right after it strays. Blankets need 25 trust and saddles 40. At 45 a horse keeps to roads by itself, by 78 it no longer strays, and at 95 it gains a spur. Apples and carrots also calm wild horses before you leap on. A clean horse gets its spurs back faster, packed hooves slow it, and the trough by the stable keeps the yard watered.</p><h3 class="hh">Weather and seasons</h3><p>Each season lasts three days. Rain and snow slow you off the road, and rain hurries the carrots. Wild horses hear and see less in fog and rain. Thunder and birds startle nervous horses, so soothe them at once. Some horses only show themselves in certain weather. Outside Frostfell there is snow only in winter, and Redstone never gets any.</p><h3 class="hh">People and work</h3><p>Slow down beside anybody on the road and they will stop to talk. They know where things are hidden, they race, they trade, and now and then they need a hand. Work orders wait at every station and at home. Parcels are handed over in person; loads need the wagon, and a loaded wagon has to be driven the whole way. Whatever you follow on the Quests page is what the orange marker points at. Tap the map for a marker of your own, in blue.</p><div class="row end">${btn(UI.sure === 'new' ? 'Yes, erase this homestead' : 'Start over', 'newgame', { c: UI.sure === 'new' ? 'red' : 'ghost' })}</div>`;
+    <h3 class="hh">Controls</h3><p>Touch: left thumb moves, right thumb looks. Keyboard: WASD to move, drag to look, E act or soothe, Shift spur or sprint, Space jump, C sneak or dismount, F feed, Q whistle, care or lasso, T tricks, P photo, B lay out your land, M map, Tab menu.</p><h3 class="hh">How horses work</h3><p>Trust grows by feeding, brushing, tricks, riding, training and soothing a horse right after it strays. Blankets need 25 trust and saddles 40. At 45 a horse keeps to roads by itself, by 78 it no longer strays, and at 95 it gains a spur. Apples and carrots also calm wild horses before you leap on. A clean horse gets its spurs back faster, and packed hooves slow it. A good brushing lasts through about twenty minutes of dry riding, less in rain and mud. The trough by the stable keeps the yard watered.</p><h3 class="hh">Races</h3><p>An R on the map marks the start of a course. Ride up to its first gate and press Race. The blue arrows lead to the next gate, which is lit up and carries its number; when you cannot see it, the big arrow at the side of the screen says which way to turn. The last one is always the gate you started from. Spurs decide a race: use them as they come. The Quests page lists the times to beat.</p><h3 class="hh">Weather and seasons</h3><p>Each season lasts three days. Rain and snow slow you off the road, and rain hurries the carrots. Wild horses hear and see less in fog and rain. Thunder and birds startle nervous horses, so soothe them at once. Some horses only show themselves in certain weather. Outside Frostfell there is snow only in winter, and Redstone never gets any.</p><h3 class="hh">People and work</h3><p>Slow down beside anybody on the road and they will stop to talk. They know where things are hidden, they race, they trade, and now and then they need a hand. Work orders wait at every station and at home. Parcels are handed over in person; loads need the wagon, and a loaded wagon has to be driven the whole way. Whatever you follow on the Quests page is what the orange marker points at. Tap the map for a marker of your own, in blue.</p><div class="row end">${btn(UI.sure === 'new' ? 'Yes, erase this homestead' : 'Start over', 'newgame', { c: UI.sure === 'new' ? 'red' : 'ghost' })}</div>`;
   },
   train() {
     const ok = (h) => !(h.foal && h.foal.grown > now()) && h.reg && !G.errands.some((e) => e.h === h.id),
@@ -2407,6 +2477,7 @@ function resize() {
   const P = getComputedStyle($('hud'));
   SCR.l = parseFloat(P.paddingLeft) || 0;
   SCR.r = parseFloat(P.paddingRight) || 0;
+  SCR.t = parseFloat(P.paddingTop) || 0;
   let d = Math.min(devicePixelRatio || 1, 2) * R.scale;
   const mx = touchy ? 1.25e6 : 2.4e6;
   d *= Math.min(1, Math.sqrt(mx / (w * h * d * d)));

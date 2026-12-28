@@ -60,6 +60,8 @@ The scripts share one global scope and load in the order listed in `index.html`,
 - Where, when and how to find each legendary horse: `TRAIL` in `js/game/trove.js`, and `LEGEND_SPOTS` in `js/world/world.js`
 - Who is on the roads and how often: `FOLKKIND` in `js/game/folk.js` (`w` is how common, `folkMax` how many at once)
 - What travellers talk about: `NEWS` and `hello` in `js/game/folk.js`
+- Race courses, and the times to beat: `COURSES` in `js/world/world.js`
+- How quickly a ridden horse gets dirty: `DIRT` (dry), `MUD` and `PACK` (hooves) in `js/game/life.js`; smaller numbers keep it clean for longer
 - How far away you must be before things grow back: `REGROW` in `js/game/timber.js` (metres)
 - How loud the horses' steps are: `HOOFVOL` at the top of `js/sound/foley.js` (1 is full, 0.5 is half)
 - How each surface sounds under a hoof: `GROUNDS` in `js/sound/foley.js`

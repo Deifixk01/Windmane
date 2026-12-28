@@ -22,7 +22,7 @@ const W = {
 };
 const cam = { yaw: 0.5, pitch: 0.26, d: 6.5, dd: 6.5, eye: [0, 30, 0], tgt: [0, 20, 0], fov: 1.0, idle: 9, shake: 0 };
 /* the size of the picture, measured in resize() */
-const SCR = { w: innerWidth, h: innerHeight, l: 0, r: 0 };
+const SCR = { w: innerWidth, h: innerHeight, l: 0, r: 0, t: 0 };
 const In = { mx: 0, my: 0, kx: 0, ky: 0, keys: {}, sprint: false };
 const now = () => Date.now();
 const near = (a, b, r) => Math.hypot(a.x - b[0], a.z - b[1]) < r;
@@ -1900,18 +1900,23 @@ function startRace(c) {
   e.sp = spursOf(e.d);
   cam.yaw = e.yaw;
   W.fx = null;
+  UI.tip('race', 'Follow the blue arrows from gate to gate. Spur as often as you can: the dots fill up again.');
   W.race = { c, i: 1, t: 0, cd: 3.2 };
+  raceLine();
   UI.race(true);
   snd('beep');
 }
 function raceStep(dt) {
   const r = W.race;
+  lineStep();
   if (r.cd > 0) {
     const a = Math.ceil(r.cd);
     r.cd -= dt;
     if (Math.ceil(r.cd) !== a) snd(r.cd > 0 ? 'beep' : 'go');
-    if (r.cd <= 0) UI.flash('Go!');
-    else UI.flash(String(Math.ceil(r.cd)));
+    if (r.cd <= 0) {
+      UI.flash('Go!');
+      UI.aim();
+    } else UI.flash(String(Math.ceil(r.cd)));
     return;
   }
   r.t += dt;
@@ -1927,8 +1932,152 @@ function raceStep(dt) {
     snd('gate');
     puff(g[0], G.p.y + 1, g[1], 12, 0.4, [1, 0.85, 0.4]);
     if (r.i > n) return endRace(true);
+    raceLine();
+    UI.aim();
   }
   if (r.t > r.c.bronze * 2.2) endRace(false);
+}
+/* ---------- the way to the next gate ---------- */
+/* A line of arrows from the horse to the next gate, and a little way on toward the one after, so that you see the turn coming. It bends round trees and rocks.
+   It is laid when a gate is passed, and again when the rider strays from it. In a race down a road it follows the road */
+function raceLine() {
+  const r = W.race,
+    e = W.ride;
+  if (!r || !e) return;
+  const g = r.c.gates,
+    n = g.length,
+    A = [e.x, e.z],
+    B = g[r.i % n],
+    P = [],
+    len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+    dir = (a, b) => {
+      const l = len(a, b);
+      return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    };
+  /* a smooth curve from a, setting off along u, to b, arriving along v */
+  const curve = (a, u, b, v) => {
+      const N = Math.max(2, Math.ceil(len(a, b) / 2));
+      for (let i = P.length ? 1 : 0; i <= N; i++) {
+        const t = i / N,
+          q = t * t,
+          c = q * t,
+          h = [2 * c - 3 * q + 1, c - 2 * q + t, 3 * q - 2 * c, c - q];
+        P.push([0, 1].map((k) => a[k] * h[0] + u[k] * h[1] + b[k] * h[2] + v[k] * h[3]));
+      }
+    },
+    times = (v, k) => [v[0] * k, v[1] * k];
+  let gate;
+  if (r.c.line) {
+    const R_ = ROADS[r.c.rival.r],
+      d = r.c.rival.dir,
+      end = r.c.k;
+    let k = 0,
+      b = 1e9;
+    for (let i = 0; i < R_.length; i++) {
+      const l = len(A, R_[i]);
+      if (l < b) {
+        b = l;
+        k = i;
+      }
+    }
+    const L = [A];
+    for (let i = k + d; (end - i) * d > 0; i += d) if (L.length > 1 || len(A, R_[i]) > 7) L.push(R_[i]);
+    L.push(B);
+    for (let i = 0; i + 1 < L.length; i++)
+      curve(
+        L[i],
+        times(i ? dir(L[i - 1], L[i + 1]) : [Math.sin(e.yaw), Math.cos(e.yaw)], len(L[i], L[i + 1])),
+        L[i + 1],
+        times(dir(L[i], L[Math.min(i + 2, L.length - 1)]), len(L[i], L[i + 1])),
+      );
+    gate = P.length - 1;
+  } else {
+    const C_ = r.i < n ? g[(r.i + 1) % n] : null,
+      L = len(A, B),
+      u = dir(A, B),
+      w = C_ ? dir(B, C_) : u,
+      m = [u[0] + w[0] * 0.55, u[1] + w[1] * 0.55],
+      T = times(m, 1 / (Math.hypot(...m) || 1)),
+      a = r.cd > 0 ? Math.atan2(u[0], u[1]) : e.yaw;
+    curve(A, times([Math.sin(a), Math.cos(a)], Math.min(L * 0.9, 22)), B, times(T, L * 0.8));
+    gate = P.length - 1;
+    if (C_) curve(B, times(T, 13), [B[0] + (T[0] + w[0]) * 8, B[1] + (T[1] + w[1]) * 8], times(w, 13));
+    const O = new Map();
+    for (let i = 0; i < P.length; i += 4)
+      nearProps(P[i][0], P[i][1], 10, SOLID, (t, k, x, y, z, s) => O.set(t * 1e6 + k, [x, z, PROPS[t].r * s + 1.9]));
+    for (let j = 0; j < 14; j++)
+      for (let i = 2; i < P.length - 1; i++) {
+        if (i === gate) continue;
+        const p = P[i],
+          a = P[i - 1],
+          b = P[i + 1],
+          [tx, tz] = dir(a, b);
+        for (const [x, z, m] of O.values()) {
+          const dx = p[0] - x,
+            dz = p[1] - z,
+            d = Math.hypot(dx, dz);
+          if (d < m) {
+            const k = (dx * tz - dz * tx >= 0 ? 1 : -1) * (m - d) * 0.9;
+            p[0] += tz * k;
+            p[1] -= tx * k;
+          }
+        }
+        p[0] += ((a[0] + b[0]) / 2 - p[0]) * 0.3;
+        p[1] += ((a[1] + b[1]) / 2 - p[1]) * 0.3;
+      }
+  }
+  const S = [0];
+  for (let i = 1; i < P.length; i++) S.push(S[i - 1] + len(P[i - 1], P[i]));
+  r.line = { P, S, gate, t: W.t, at: 0 };
+}
+function lineStep() {
+  const r = W.race,
+    L = r.line,
+    e = W.ride;
+  if (!L || !e) return;
+  let b = 1e9,
+    k = L.at;
+  for (let i = L.at; i < Math.min(L.P.length, L.at + 12); i++) {
+    const d = Math.hypot(L.P[i][0] - e.x, L.P[i][1] - e.z);
+    if (d < b) {
+      b = d;
+      k = i;
+    }
+  }
+  L.at = k;
+  if (b > 8 && W.t - L.t > 0.8) raceLine();
+}
+/* what lights the way: a column of light over the gate, and the arrows of the line, running on ahead */
+const snowy = (q) => coverAt(q[0], q[1]) > 0.3,
+  lit4 = (q) => (snowy(q) ? MESH.gateOnSnow : MESH.gateOn);
+function raceItems(I) {
+  const r = W.race,
+    L = r.line,
+    g = r.c.gates[r.i % r.c.gates.length],
+    y = hAt(...g),
+    sn = snowy(g);
+  W.cols = [[g[0], y + 3.9, g[1], 36, 0.85, sn]];
+  if (!L) return;
+  const s0 = L.S[L.at],
+    end = L.S[L.S.length - 1];
+  let i = L.at;
+  for (let s = Math.ceil((s0 + 5) / 4.5) * 4.5; s < Math.min(end, s0 + 62); s += 4.5) {
+    while (i < L.S.length - 2 && L.S[i + 1] < s) i++;
+    const a = L.P[i],
+      b = L.P[i + 1],
+      t = clamp((s - L.S[i]) / (L.S[i + 1] - L.S[i] || 1), 0, 1),
+      x = lerp(a[0], b[0], t),
+      z = lerp(a[1], b[1], t),
+      f = s - s0,
+      k =
+        sstep(4, 8, f) *
+        (1 - 0.7 * sstep(48, 62, f)) *
+        clamp((W.t - L.t) * 7 - f / 16 + 0.4, 0, 1) *
+        (s > L.S[L.gate] + 1 ? 0.7 : 1) *
+        (1 + 0.3 * Math.max(0, Math.sin(f * 0.34 - W.t * 9)));
+    if (k > 0.03)
+      I.push({ m: sn ? MESH.chevSnow : MESH.chev, x, y: groundAt(x, z) + 1.0, z, rot: Math.atan2(b[0] - a[0], b[1] - a[1]), s: k });
+  }
 }
 function endRace(ok) {
   const r = W.race,
@@ -2581,18 +2730,20 @@ function dynItems() {
       if (i && !act) break;
       const g = c.gates[i];
       if (Math.hypot(g[0] - p.x, g[1] - p.z) > 500) continue;
-      const a = c.gates[(i + n - 1) % n],
-        b = c.gates[(i + 1) % n];
-      I.push({
-        m: act && W.race.i % n === i ? MESH.gateOn : MESH.gate,
+      /* a gate faces you as you ride up to it, turned a little toward where the way goes on */ const o = {
+        m: MESH.gate,
         x: g[0],
         y: hAt(...g),
         z: g[1],
-        rot: Math.atan2(b[0] - a[0], b[1] - a[1]),
+        rot: c.rot[i],
         sh: 1,
-      });
+      };
+      I.push(o);
+      if (act && W.race.i % n === i) I.push({ ...o, m: lit4(g), sh: 0 });
     }
   }
+  W.cols = null;
+  if (W.race) raceItems(I);
 }
 
 /* ---------- saving ---------- */
@@ -3146,6 +3297,7 @@ function draw() {
     fauna: W.hol.length ? W.fauna.concat(W.hol) : W.fauna,
     flies: W.flies.length,
     beams: W.beams,
+    cols: W.cols,
     ghost: W.plan && W.plan.ghost,
   });
 }

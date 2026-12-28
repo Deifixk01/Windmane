@@ -1,7 +1,7 @@
 /* Keeps a copy of the game on the device, so it opens without a connection.
    Online, every file is fetched fresh, so whatever you change on GitHub shows up the next time the game is opened.
    The copy is only ever replaced as a whole, so an update that arrives in pieces cannot spoil it. */
-const COPY = 'windmane-01f8e7fe4c';
+const COPY = 'windmane-a4326297a1';
 const NEXT = 'windmane-next';
 const FILES = [
   './',

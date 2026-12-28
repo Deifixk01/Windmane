@@ -1495,6 +1495,7 @@ function startDuel(g, c) {
     name: `Race with ${g.name}`,
     line: 1,
     rival: g,
+    k: c.k,
     gates: [[a[0] + Math.cos(yaw) * 1.5, a[1] - Math.sin(yaw) * 1.5], c.q],
     face: yaw,
     len: c.L,
@@ -1583,7 +1584,7 @@ function folkItems(I) {
     const q = c.gates[1],
       a = c.gates[0];
     I.push(
-      { m: MESH.gateOn, x: q[0], y: hAt(...q), z: q[1], rot: c.end ?? (c.end = roadYaw(q)) },
+      { m: lit4(q), x: q[0], y: hAt(...q), z: q[1], rot: c.end ?? (c.end = roadYaw(q)) },
       { m: MESH.gate, x: q[0], y: hAt(...q), z: q[1], rot: c.end, sh: 1 },
     );
   }

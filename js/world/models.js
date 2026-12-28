@@ -1282,7 +1282,10 @@ const C = {
   glow: [1, 0.86, 0.55],
   leaf: [0.4, 0.62, 0.25],
 };
-const LT = [1, 1, 1];
+const LT = [1, 1, 1],
+  RACE_C = [0.36, 0.95, 1],
+  RACE_S = [0.02, 0.38, 1],
+  RACE_D = [0.06, 0.17, 0.22];
 let MESH = {};
 function buildProps() {
   const mk = (f) => {
@@ -1587,12 +1590,37 @@ function buildProps() {
     g.cyl([0, 0.02, 0], [0, -0.1, 0.02], 0.01, 0.008, 5, [0.78, 0.82, 0.86]);
     g.cyl([0, -0.1, 0.02], [0, -0.12, -0.05], 0.008, 0.003, 5, [0.9, 0.93, 0.95]);
   });
-  MESH.gateOn = mk((g) => {
-    for (const x of [-2.6, 2.6]) {
-      g.blob([x, 3.5, 0], 0.3, 1, [1, 0.9, 0.5], MAT.GLOW);
-      g.cyl([x, -1, 0], [x, 3.4, 0], 0.15, 0.13, 7, [1, 0.86, 0.42], MAT.GLOW);
-    }
-  });
+  /* the next gate in a race: lit posts and a lit lintel; and one arrow of the line that leads there (dark edged, so that it shows on grass and sand; a deeper blue on snow) */
+  for (const [k, RC] of [
+    ['', RACE_C],
+    ['Snow', RACE_S],
+  ]) {
+    MESH['gateOn' + k] = mk((g) => {
+      for (const x of [-2.6, 2.6]) {
+        g.cyl([x, -1, 0], [x, 3.7, 0], 0.21, 0.21, 8, RC, MAT.GLOW);
+        g.blob([x, 3.8, 0], 0.36, 1, mix3(RC, [1, 1, 1], 0.6), MAT.GLOW);
+      }
+      g.cyl([-2.6, 3.8, 0], [2.6, 3.8, 0], 0.15, 0.15, 7, RC, MAT.GLOW);
+    });
+    MESH['chev' + k] = mk((g) => {
+      const t = 0.62,
+        c = Math.cos(t),
+        s = Math.sin(t),
+        P = (x, z, d) => [x, z * s - d * c, z * c + d * s],
+        arrow = (e, d, col, m) => {
+          const A = P(0, 0.66 + e * 1.45, d),
+            B = P(0.7 + e, -0.02 + e * 0.35, d),
+            E = P(0.7 + e, -0.5 - e * 1.1, d),
+            D = P(0, 0.18 - e * 1.45, d),
+            F = P(-0.7 - e, -0.5 - e * 1.1, d),
+            H_ = P(-0.7 - e, -0.02 + e * 0.35, d);
+          g.quad2(A, B, E, D, col, m);
+          g.quad2(A, D, F, H_, col, m);
+        };
+      arrow(0, 0, RC, MAT.GLOW);
+      arrow(0.1, 0.03, RACE_D, MAT.SOLID);
+    });
+  }
 }
 
 /* ---------- buildings (all face +z, base at y = 0) ---------- */

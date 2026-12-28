@@ -828,8 +828,8 @@ const QUESTS = [
       'Stand beside one of ours and choose Care. Brush both sides, then pick out the hooves.',
     ],
     g: [
-      { e: 'groom', n: 1, t: 'Brush a horse clean', at: 'horse' },
-      { e: 'hoof', n: 4, t: 'Pick out four hooves', at: 'horse' },
+      { e: 'groom', n: 1, t: 'Brush a horse clean', at: 'horse', h: (g) => g.cnt.groom },
+      { e: 'hoof', n: 4, t: 'Pick out four hooves', at: 'horse', h: (g) => g.cnt.hoof },
     ],
     r: { bits: 25, carrot: 4 },
     end: 'I can see my face in him. Poor horse.',

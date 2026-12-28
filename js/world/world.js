@@ -892,7 +892,7 @@ function makeRoom() {
   for (const c of CHESTS) clear(c.x, c.z, 1.4);
   for (const s of SHOES) clear(s.x, s.z, 1.1);
   for (const b of BOTTLES) clear(b.x, b.z, 0.9);
-  for (const c of COURSES) for (const g of c.gates) clear(g[0], g[1], 3.3);
+  for (const c of COURSES) for (const g of [...c.gates, ...(c.was ? [c.was] : [])]) clear(g[0], g[1], 3.3);
   for (const k in LEGEND_SPOTS) clear(...LEGEND_SPOTS[k], 1.5);
 }
 
@@ -901,6 +901,7 @@ let HERDS = [],
   CHESTS = [],
   SHOES = [],
   COURSES = [];
+const HOMEWARD = { ember: [540.5, 846], frost: [-406.5, -821.4] };
 function dry(x, z) {
   return hAt(x, z) > 2.6 && Math.hypot(x, z) < 1330 && steepAt(x, z) < 0.55;
 }
@@ -1058,6 +1059,16 @@ function placePOI() {
       const q = G[(k + 1) % n];
       L += Math.hypot(p[0] - q[0], p[1] - q[1]);
     });
-    return { id: g, name, gates: G, len: L, gold: L / 12.4, silver: L / 10, bronze: L / 7.6 };
+    /* two courses used to end on a hairpin a few metres long. Their last gate was moved so that it is a straight run to the finish; the times to beat stayed */
+    const was = HOMEWARD[g] && G[n - 1];
+    if (was) G[n - 1] = HOMEWARD[g];
+    const rot = G.map((p, k) => {
+      const a = G[(k + n - 1) % n],
+        b = G[(k + 1) % n],
+        l = Math.hypot(p[0] - a[0], p[1] - a[1]) / 1.6,
+        m = Math.hypot(b[0] - p[0], b[1] - p[1]);
+      return Math.atan2((p[0] - a[0]) / l + (b[0] - p[0]) / m, (p[1] - a[1]) / l + (b[1] - p[1]) / m);
+    });
+    return { id: g, name, gates: G, was, rot, len: L, gold: L / 12.4, silver: L / 10, bronze: L / 7.6 };
   });
 }

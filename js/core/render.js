@@ -272,9 +272,10 @@ ${GLT}uniform mat4 uSVP;uniform vec3 uSun;uniform vec4 uWx,uSea;uniform float uT
     `${GLC}in vec2 vQ;in vec3 vP;in vec4 vC;out vec4 o;void main(){if(vC.z>1.5){float k=1.-dot(vQ,vQ);if(k<=0.)discard;o=vec4(uAmb*.08,vC.y*k*k);return;}float d=length(vQ*vec2(1.12,1.));if(d>.95||(vQ.y<-.15&&abs(vQ.x)<.24+(-vQ.y-.15)*.22))discard;vec3 c=(vC.z>.5?vec3(.36,.46,.66):vec3(.17,.12,.08))*(uAmb*.7+uSunC*.45);o=vec4(haze(c,vP),vC.y*smoothstep(.95,.70,d)*smoothstep(60.,34.,distance(vP,uCam)));}`,
   ],
   /* light from the lighthouse: a long thin fan turned to face the camera. uB0: where the lamp is, and which way it points; uB1: how bright */
+  /* the same fan stood on end makes the column over the next gate of a race: uB2 is its colour, and 1 when it stands; uB0.w is then its height */
   beam: [
-    `uniform mat4 uVP;uniform vec3 uCam;uniform vec4 uB0;uniform float uB1;out vec2 vQ;out float vA;void main(){float t=float(gl_VertexID>>1)/8.,s=gl_VertexID%2==0?-1.:1.;vec3 d=vec3(sin(uB0.w),-.045,cos(uB0.w)),p=uB0.xyz+d*(1.4+t*t*150.),v=normalize(p-uCam),q=normalize(cross(d,v));float w=.55+t*t*9.;p+=q*s*w;vQ=vec2(s,t);vA=uB1*smoothstep(.04,.45,length(cross(d,v)))*smoothstep(3.,14.,distance(p,uCam));gl_Position=uVP*vec4(p,1.);}`,
-    `in vec2 vQ;in float vA;out vec4 o;void main(){float e=1.-abs(vQ.x);o=vec4(1.,.95,.76,vA*e*e*(3.-2.*e)*pow(1.-vQ.y,1.3));}`,
+    `uniform mat4 uVP;uniform vec3 uCam;uniform vec4 uB0,uB2;uniform float uB1;out vec2 vQ;out float vA;void main(){float t=float(gl_VertexID>>1)/8.,s=gl_VertexID%2==0?-1.:1.,u=uB2.w;vec3 d=mix(vec3(sin(uB0.w),-.045,cos(uB0.w)),vec3(0.,1.,0.),u),p=uB0.xyz+d*mix(1.4+t*t*150.,t*uB0.w,u),v=normalize(p-uCam),q=normalize(cross(d,v));float w=mix(.55+t*t*9.,1.1+distance(p.xz,uCam.xz)*.012,u);p+=q*s*w;vQ=vec2(s,t);vA=uB1*smoothstep(.04,.45,length(cross(d,v)))*mix(smoothstep(3.,14.,distance(p,uCam)),smoothstep(9.,24.,distance(p.xz,uCam.xz)),u);gl_Position=uVP*vec4(p,1.);}`,
+    `uniform vec4 uB2;in vec2 vQ;in float vA;out vec4 o;void main(){float e=1.-abs(vQ.x);o=vec4(uB2.rgb,vA*e*e*(3.-2.*e)*pow(1.-vQ.y,1.3));}`,
   ],
   dprop: [
     `${GLT}uniform mat4 uSVP;in vec3 aPos;in vec4 aCol,aI0,aI1;void main(){float c=cos(aI0.w),s=sin(aI0.w);vec3 p=aPos*aI1.x;p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);if(uPv.w>.5){float m=floor(aCol.a*255./40.+.5);if(aCol.a*255.-m*40.>2.||uShed>.5&&(m==1.||m==3.)){gl_Position=vec4(2.,2.,2.,1.);return;}p=toppled(p);}gl_Position=uSVP*vec4(p+aI0.xyz,1.);}`,
@@ -1218,15 +1219,20 @@ function renderFrame(S) {
   }
   R.P.water.use(U);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  if (S.beams && S.beams.length) {
-    const P = R.P.beam.use({ uVP: VP, uCam: S.eye });
-    gl.disable(gl.CULL_FACE);
-    gl.bindVertexArray(R.empty);
-    for (const [x, y, z, a, k] of S.beams) {
-      P.set({ uB0: [x, y, z, a], uB1: k });
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 18);
+  for (const [L, c] of [
+    [S.beams, [1, 0.95, 0.76, 0]],
+    [S.cols, [0.45, 0.96, 1, 1]],
+  ])
+    if (L && L.length) {
+      const P = R.P.beam.use({ uVP: VP, uCam: S.eye, uB2: c });
+      gl.disable(gl.CULL_FACE);
+      gl.bindVertexArray(R.empty);
+      for (const [x, y, z, a, k, sn] of L) {
+        P.set({ uB0: [x, y, z, a], uB1: k });
+        if (sn) P.set({ uB2: [0.02, 0.38, 1, 1] });
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 18);
+      }
     }
-  }
   if (S.parts.length) {
     const n = Math.min(S.parts.length, 700);
     for (let i = 0; i < n; i++) {

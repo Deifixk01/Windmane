@@ -73,7 +73,7 @@ const goalOpen = (q, i) => (q.g[i].after || (q.seq && i ? [i - 1] : [])).every((
 const goalNow = (q) => q.g.findIndex((g, i) => goalOpen(q, i) && !goalMet(q, i));
 /* what you had already done before you were asked. h: how to count it */
 const before = (g) => (g.h ? clamp(Math.floor(g.h(G)) || 0, 0, g.n) : 0);
-const LEDGER = new Set(['rope', 'haul', 'show', 'learned', 'train', 'groom', 'breed', 'favour', 'parcel', 'lift']);
+const LEDGER = new Set(['rope', 'haul', 'show', 'learned', 'train', 'groom', 'hoof', 'breed', 'favour', 'parcel', 'lift']);
 function ev(name, n = 1) {
   if (!G) return;
   if (LEDGER.has(name)) G.cnt[name] = (G.cnt[name] || 0) + n;
@@ -167,6 +167,11 @@ function mendQuests() {
 /* ---------- everything you have taken on, in one list ----------
    The tracker, the marker, the journal and the people all read from here.
    {id, title, lines: [{t, a, b, done}], to: where the marker points, place: the station it happens at, who: whom to see, hint: what to do there} */
+/* for a medal, the time to beat */
+const toBeat = (g) => {
+  const c = g.e && g.e.startsWith('medal2:') && COURSES.find((c) => c.id === g.e.slice(7));
+  return c ? `, under ${fmtT(c.silver)}` : '';
+};
 function taskOf(id) {
   if (!id) return null;
   if (id === 'fav') return favTask();
@@ -209,7 +214,7 @@ function taskOf(id) {
       .filter(({ i }) => goalOpen(q, i))
       .map(({ g, i }) => {
         const [a, b] = goalN(q, i);
-        return { t: g.t, a: Math.floor(a), b, done: a >= b };
+        return { t: g.t + toBeat(g), a: Math.floor(a), b, done: a >= b };
       }),
     i = goalNow(q),
     g = q.g[i],
@@ -396,8 +401,10 @@ function spotOf(g, q) {
 function questTarget() {
   if (W.race) {
     const r = W.race,
-      g = r.c.gates[r.i % r.c.gates.length];
-    return { x: g[0], z: g[1], y: hAt(...g) + 3.4, l: r.c.rival ? 'Finish' : 'Gate' };
+      n = r.c.gates.length,
+      g = r.c.gates[r.i % n],
+      last = r.c.line || r.i === n;
+    return { x: g[0], z: g[1], y: hAt(...g) + 4.6, l: last ? 'Finish' : '', gate: last ? 'F' : String(r.i) };
   }
   const t = followed();
   if (t) return t.to;
@@ -854,7 +861,20 @@ function journal() {
     ${O.length ? `<h3 class="hh">Work orders</h3>${O.map(taskHTML).join('')}` : ''}${N.length ? `<h3 class="hh">Somebody is asking for you</h3>${N.map((id) => `<div class="line"><span>${nameOf(id)}<small>${placeName(FOLK[id].st)}</small></span><small>${esc(openFor(id).n)}</small></div>`).join('')}` : ''}${legendsHTML()}${troveHTML()}
     <h3 class="hh">Races</h3>${COURSES.map((c) => {
       const r = G.race[c.id];
-      return `<div class="line"><span>${c.name}</span><small>${r ? ['Finished', 'Bronze', 'Silver', 'Gold'][r.m] + ', ' + fmtT(r.t) : 'Not run yet'}. Gold ${fmtT(c.gold)}</small></div>`;
+      const m = r ? r.m : 0;
+      return `<div class="line"><span>${c.name}</span><small>${r ? ['No medal yet', 'Bronze', 'Silver', 'Gold'][m] + ', best ' + fmtT(r.t) : 'Not run yet'}${
+        m < 3
+          ? '<br>' +
+            [
+              ['Bronze', c.bronze],
+              ['Silver', c.silver],
+              ['Gold', c.gold],
+            ]
+              .slice(m)
+              .map((q) => `<span class="nw">${q[0]} ${fmtT(q[1])}</span>`)
+              .join(' ')
+          : ''
+      }</small></div>`;
     }).join('')}
     <h3 class="hh">Island record</h3><div class="rec"><div><b>${G.qd.length}/${QUESTS.length}</b>quests done</div><div><b>${G.tamed}</b>horses tamed</div><div><b>${(G.dist / 1000).toFixed(1)}</b>km ridden</div><div><b>${(G.cnt.parcel || 0) + (G.cnt.haul || 0)}</b>orders delivered</div><div><b>${G.cnt.favour || 0}</b>favours for travellers</div><div><b>${G.reg.length}/8</b>regions seen</div></div>`;
 }

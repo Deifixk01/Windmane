@@ -279,7 +279,8 @@ function pickMood(e, dist) {
     }
   }
   if (idle && bare && grass && dist > 4) {
-    if (W.t > (e.noRoll || 0)) add('roll', P === 'playful' ? 1.8 : 0.55);
+    /* not while it still shines from the brush */ if (W.t > (e.noRoll || 0) && (e.d.glo || 0) < 0.25)
+      add('roll', P === 'playful' ? 1.8 : 0.55);
     if (W.wx.rain < 0.1) add('nap', (night ? 1.3 : 0) + (P === 'lazy' ? 1.5 : 0));
   }
   if (idle && bare && dist > 5) {
@@ -357,7 +358,7 @@ const DOERS = {
     if (u > 0 && u < 1) {
       const D = e.d.dirt || (e.d.dirt = newDirt()),
         b = s > 0 ? 4 : 0,
-        k = (0.1 + 0.22 * W.wx.wet) * dt * Math.abs(s);
+        k = (0.05 + 0.09 * W.wx.wet) * dt * Math.abs(s);
       if (!e.wild) for (const i of [0, 1, 2]) D[b + i] = Math.min(1, D[b + i] + k * [0.8, 1.4, 1.1][i]);
       q.p = (q.p || 0) - dt;
       if (q.p < 0) {
@@ -685,6 +686,11 @@ const cleanOf = (h) => 1 - dirtOf(h).reduce((a, b) => a + b, 0) / 8,
 /* spurs come back faster for a horse that is looked after */
 const careMul = (h) => (cleanOf(h) > 0.82 ? 1.15 : 1) * ((h.water ?? 60) < 14 ? 0.65 : 1);
 const hoofMul = (h) => (hoofBad(h) > 0.8 ? 0.95 : 1);
+/* How dirt builds up with every metre off the road (a road is four times cleaner): on the neck, the barrel, the quarters and the legs; what mud adds to that; and what packs into the hooves, dry and in mud.
+   A brushed horse stays clean for about ten kilometres of dry grass, or three in the rain */
+const DIRT = [0.0000085, 0.000012, 0.000013, 0.000036],
+  MUD = [0.000018, 0.000032, 0.000028, 0.0001],
+  PACK = [0.00007, 0.00016];
 function bodyStep(dt) {
   const X = W.wx;
   for (const e of W.horses) {
@@ -700,17 +706,12 @@ function bodyStep(dt) {
         m = off ? 1 : 0.25,
         mud = X.wet * (1 - 0.5 * X.cover);
       if (e.v > 0.5) {
-        for (const b of [0, 4]) {
-          D[b + 3] += mv * m * (0.0003 + 0.0022 * mud);
-          D[b + 1] += mv * m * (0.0001 + 0.0007 * mud);
-          D[b + 2] += mv * m * (0.00011 + 0.0006 * mud);
-          D[b] += mv * m * (0.00007 + 0.0004 * mud);
-        }
-        for (let i = 0; i < 4; i++) F[i] = Math.min(1, F[i] + mv * m * (0.00022 + 0.0012 * mud));
+        for (let i = 0; i < 8; i++) D[i] += mv * m * (DIRT[i % 4] + MUD[i % 4] * mud);
+        for (let i = 0; i < 4; i++) F[i] = Math.min(1, F[i] + mv * m * (PACK[0] + PACK[1] * mud));
       }
       if (wet) for (let i = 0; i < 8; i++) D[i] -= dt * (i % 4 === 3 ? 0.16 : hAt(e.x, e.z) < -1 ? 0.1 : 0);
       for (let i = 0; i < 8; i++) D[i] = clamp(D[i], 0, 1);
-      h.glo = Math.max(0, (h.glo || 0) - dt * 0.0007 - mv * 0.00006 * (1 + 3 * mud));
+      h.glo = Math.max(0, (h.glo || 0) - dt * 0.0005 - mv * 0.000025 * (1 + mud));
       h.water = Math.max(0, (h.water ?? 70) - dt * (0.045 + e.v * 0.01));
       if (wet && e.v < 0.6 && e === W.ride && hAt(e.x, e.z) > -1.3) {
         if (h.water < 96) {

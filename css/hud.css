@@ -503,7 +503,8 @@
 .taming #tricks,
 .quiet #tricks,
 .training #tricks,
-.racing #tl {
+.racing #tl,
+.racing #clock {
   display: none;
 }
 #hud.training ~ #stick,
@@ -544,6 +545,95 @@
     0 1px 4px #0d2226,
     0 0 2px #0d2226;
   white-space: nowrap;
+}
+/* in a race: the number of the next gate, or at the side of the screen which way to turn. The one after it is small and pale */
+.pin.go i {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  rotate: 0deg;
+  margin: 0 auto 10px;
+  background: #5cf2ff;
+  border: 4px solid #10272c;
+  box-shadow:
+    0 0 0 2px #eafcff99,
+    0 2px 10px #10272c88;
+  color: #10272c;
+  font-style: normal;
+  display: grid;
+  place-items: center;
+}
+.pin.go b {
+  font:
+    800 23px/1 'Alegreya Sans',
+    system-ui,
+    sans-serif;
+  display: grid;
+}
+.pin.go i > svg {
+  display: none;
+}
+.pin.go i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin: 3px 0 0 -8px;
+  border: 8px solid #0000;
+  border-top: 9px solid #10272c;
+  border-bottom: 0;
+}
+.pin.go span {
+  font-size: 18px;
+}
+.pin.go.edge i {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 2px;
+  animation: turn 0.42s ease-in-out infinite alternate;
+}
+.pin.go.edge i::after,
+.pin.go.edge b {
+  display: none;
+}
+.pin.go.edge i > svg {
+  display: block;
+}
+.pin.go.edge.l i > svg {
+  scale: -1 1;
+}
+@keyframes turn {
+  from {
+    translate: -3px 0;
+  }
+  to {
+    translate: 3px 0;
+  }
+}
+.nw {
+  white-space: nowrap;
+}
+.nw + .nw {
+  margin-left: 7px;
+}
+.pin.then i {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+  margin-bottom: 0;
+  background: #eafcff;
+  box-shadow: none;
+}
+.pin.then b {
+  font-size: 16px;
+}
+.pin.then b svg {
+  width: 14px;
+  height: 14px;
+}
+.pin.then i::after {
+  display: none;
 }
 /* what somebody says as you go by */
 #marks .say > p {
@@ -891,8 +981,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  width: min(360px, calc(100vw - 250px - env(safe-area-inset-left, 0px)));
+  gap: 4px 18px;
+  width: auto;
+  max-width: calc(100vw - 250px - env(safe-area-inset-left, 0px));
   left: calc(12px + env(safe-area-inset-left, 0px));
   transform: none;
   flex-wrap: wrap;
@@ -1041,6 +1132,22 @@
   }
   #notes {
     top: calc(10px + env(safe-area-inset-top, 0px));
+  }
+  #hud.racing ~ #notes {
+    margin-left: 56px;
+  }
+  #banner {
+    margin-right: 22px;
+  }
+  #banner b {
+    font-size: 32px;
+  }
+  #banner b,
+  #banner span {
+    max-width: min(336px, 40vw);
+    margin-left: auto;
+    margin-right: auto;
+    text-wrap: balance;
   }
   #toasts div {
     max-width: min(430px, 35vw);
